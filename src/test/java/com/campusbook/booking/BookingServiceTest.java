@@ -36,6 +36,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.campusbook.error.ConflictException;
 import com.campusbook.error.InvalidRequestException;
 import com.campusbook.error.NotFoundException;
+import com.campusbook.notification.NotificationService;
 import com.campusbook.room.Room;
 import com.campusbook.room.RoomRepository;
 import com.campusbook.user.Role;
@@ -59,6 +60,9 @@ class BookingServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private NotificationService notificationService;
+
     private BookingService service;
 
     private final Room roomA = room(1L, "A101");
@@ -69,7 +73,8 @@ class BookingServiceTest {
         Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
         BookingProperties properties = new BookingProperties(14, Duration.ofHours(2));
         service = new BookingService(bookingRepository, roomRepository, userRepository,
-                new TimeSlotValidator(clock, properties), properties, clock);
+                new TimeSlotValidator(clock, properties), properties, clock,
+                new BookingNotifier(notificationService, userRepository));
 
         for (Role role : Role.values()) {
             lenient().when(userRepository.findByEmailForUpdate(role.name())).thenReturn(Optional.of(user(role)));

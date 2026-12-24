@@ -1,0 +1,31 @@
+package com.campusbook.page;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import com.campusbook.error.InvalidRequestException;
+
+/** The page asked by the client: ?page=0&size=20. Both are optional, the first page is 0. */
+public record PageQuery(Integer page, Integer size) {
+
+    static final int DEFAULT_SIZE = 20;
+    static final int MAX_SIZE = 100;
+
+    /**
+     * The id grows with each creation. It is safer than created_at, which is a local time and
+     * goes back one hour when the clocks change.
+     */
+    public Pageable newestFirst() {
+        int number = page == null ? 0 : page;
+        int length = size == null ? DEFAULT_SIZE : size;
+        if (length < 1 || length > MAX_SIZE) {
+            throw new InvalidRequestException("Page size must be between 1 and " + MAX_SIZE);
+        }
+        // The database offset (page * size) must fit in an int.
+        if (number < 0 || (long) number * length > Integer.MAX_VALUE) {
+            throw new InvalidRequestException("Page number is not valid");
+        }
+        return PageRequest.of(number, length, Sort.by(Sort.Direction.DESC, "id"));
+    }
+}

@@ -14,10 +14,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.campusbook.equipment.Equipment;
 import com.campusbook.equipment.EquipmentRepository;
+import com.campusbook.page.PageQuery;
 import com.campusbook.room.Room;
 import com.campusbook.room.RoomRepository;
 import com.campusbook.user.Role;
@@ -127,6 +129,28 @@ class BookingRepositoryTest {
         assertThat(rooms).filteredOn(room -> room.getName().equals("TEST repo b"))
                 .singleElement()
                 .satisfies(room -> assertThat(room.getEquipments()).hasSize(2));
+    }
+
+    @Test
+    void historyIsNewestFirstAndLoadsRoomAndOwnerInTheSameQuery() {
+        book(small, NOON, NOON.plusHours(1), BookingStatus.CONFIRMEE);
+        book(big, TEN, NOON, BookingStatus.REFUSEE);
+        entityManager.clear();
+
+        Page<Booking> mine = bookingRepository.findByUserId(user.getId(), new PageQuery(0, 1).newestFirst());
+        entityManager.clear();
+        Page<Booking> refused = bookingRepository.findAllByStatus(BookingStatus.REFUSEE,
+                new PageQuery(null, null).newestFirst());
+        Page<Booking> all = bookingRepository.findAllBy(new PageQuery(0, 2).newestFirst());
+        entityManager.clear();
+
+        // Detached now: a relation that was not loaded would throw LazyInitializationException.
+        assertThat(mine.getTotalElements()).isEqualTo(2);
+        assertThat(mine).extracting(booking -> booking.getRoom().getName()).containsExactly("TEST repo b");
+        assertThat(refused).allMatch(booking -> booking.getStatus() == BookingStatus.REFUSEE);
+        assertThat(refused.getContent().getFirst().getUser().getName()).isEqualTo("TEST repo");
+        assertThat(all).extracting(booking -> booking.getRoom().getName() + "/" + booking.getUser().getName())
+                .containsExactly("TEST repo b/TEST repo", "TEST repo A/TEST repo");
     }
 
     private void book(Room room, LocalDateTime start, LocalDateTime end, BookingStatus status) {

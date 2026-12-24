@@ -2,6 +2,7 @@ package com.campusbook.booking;
 
 import java.time.LocalDateTime;
 
+import com.campusbook.error.ConflictException;
 import com.campusbook.room.Room;
 import com.campusbook.user.User;
 
@@ -17,6 +18,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+/**
+ * The status changes only through approve, reject and cancel: every transition rule is here.
+ * The caller must hold the lock of the row (BookingRepository.findByIdForUpdate).
+ */
 @Entity
 @Table(name = "bookings")
 public class Booking {
@@ -46,6 +51,14 @@ public class Booking {
     @Column(nullable = false, length = 20)
     private BookingStatus status;
 
+    /** The admin who approved or rejected. Empty for a booking confirmed without validation. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "decided_by")
+    private User decidedBy;
+
+    @Column(name = "rejection_reason", length = 255)
+    private String rejectionReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -62,6 +75,41 @@ public class Booking {
         this.purpose = purpose;
         this.status = status;
         this.createdAt = createdAt;
+    }
+
+    /** EN_ATTENTE -> CONFIRMEE, before the start. */
+    public void approve(User admin, LocalDateTime now) {
+        requirePending();
+        if (!now.isBefore(startTime)) {
+            throw new ConflictException("Booking " + id + " has already started");
+        }
+        status = BookingStatus.CONFIRMEE;
+        decidedBy = admin;
+    }
+
+    /** EN_ATTENTE -> REFUSEE, at any time: an old request can still be closed. */
+    public void reject(User admin, String reason) {
+        requirePending();
+        status = BookingStatus.REFUSEE;
+        decidedBy = admin;
+        rejectionReason = reason;
+    }
+
+    /** EN_ATTENTE or CONFIRMEE -> ANNULEE, before the start for the owner, before the end for an admin. */
+    public void cancel(boolean byAdmin, LocalDateTime now) {
+        if (status != BookingStatus.EN_ATTENTE && status != BookingStatus.CONFIRMEE) {
+            throw new ConflictException("Booking " + id + " is already " + status);
+        }
+        if (!now.isBefore(byAdmin ? endTime : startTime)) {
+            throw new ConflictException("Booking " + id + " has already " + (byAdmin ? "ended" : "started"));
+        }
+        status = BookingStatus.ANNULEE;
+    }
+
+    private void requirePending() {
+        if (status != BookingStatus.EN_ATTENTE) {
+            throw new ConflictException("Booking " + id + " is not pending: it is " + status);
+        }
     }
 
     public Long getId() {
@@ -86,6 +134,14 @@ public class Booking {
 
     public BookingStatus getStatus() {
         return status;
+    }
+
+    public User getDecidedBy() {
+        return decidedBy;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
     }
 
     public LocalDateTime getCreatedAt() {

@@ -3,13 +3,41 @@ package com.campusbook.booking;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.campusbook.room.Room;
 
+import jakarta.persistence.LockModeType;
+
 public interface BookingRepository extends JpaRepository<Booking, Long> {
+
+    /**
+     * Locks the row of the booking until the end of the transaction: of two simultaneous actions,
+     * the second one waits, then sees the new status. No join here, it would lock the other tables.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(Long id);
+
+    /** Reads the status without waiting for the lock. */
+    @Query("select b.status from Booking b where b.id = :id")
+    Optional<BookingStatus> findStatusById(Long id);
+
+    @EntityGraph(attributePaths = "room")
+    Page<Booking> findByUserId(Long userId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"room", "user"})
+    Page<Booking> findAllBy(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"room", "user"})
+    Page<Booking> findAllByStatus(BookingStatus status, Pageable pageable);
 
     @Query("""
             select b from Booking b

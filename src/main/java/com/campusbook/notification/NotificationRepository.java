@@ -1,0 +1,17 @@
+package com.campusbook.notification;
+
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+/** Every method takes the user: nobody can read the notifications of someone else. */
+public interface NotificationRepository extends JpaRepository<Notification, Long> {
+
+    Page<Notification> findByUserId(Long userId, Pageable pageable);
+
+    Optional<Notification> findByIdAndUserId(Long id, Long userId);
+
+    long countByUserIdAndReadFalse(Long userId);
+}

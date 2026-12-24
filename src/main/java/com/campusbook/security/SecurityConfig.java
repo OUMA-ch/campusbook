@@ -54,6 +54,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.GET, "/api/rooms/**", "/api/equipments/**").authenticated()
                         .requestMatchers("/api/rooms/**", "/api/equipments/**", "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
+                        .requestMatchers("/api/bookings", "/api/bookings/*/approve", "/api/bookings/*/reject")
+                                .hasRole("ADMIN")
+                        // Cancelling depends on the owner, so BookingService decides.
                         .anyRequest().authenticated())
                 .httpBasic(basic -> basic.authenticationEntryPoint(unauthorized))
                 .exceptionHandling(errors -> errors

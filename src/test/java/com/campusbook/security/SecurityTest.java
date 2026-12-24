@@ -37,6 +37,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -47,9 +50,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.campusbook.booking.Booking;
 import com.campusbook.booking.BookingRepository;
+import com.campusbook.booking.BookingStatus;
+import com.campusbook.booking.TimeSlot;
 import com.campusbook.equipment.Equipment;
 import com.campusbook.equipment.EquipmentRepository;
+import com.campusbook.notification.Notification;
+import com.campusbook.notification.NotificationRepository;
 import com.campusbook.room.Room;
 import com.campusbook.room.RoomRepository;
 import com.campusbook.user.Role;
@@ -82,6 +90,9 @@ class SecurityTest {
     @MockitoBean
     private BookingRepository bookingRepository;
 
+    @MockitoBean
+    private NotificationRepository notificationRepository;
+
     @TestBean
     private Clock clock;
 
@@ -108,6 +119,16 @@ class SecurityTest {
         when(roomRepository.findWithEquipmentsById(2L)).thenReturn(Optional.of(inactive));
         when(roomRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(active));
         when(roomRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(inactive));
+        User student = userRepository.findByEmailIgnoreCase(email(Role.ETUDIANT)).orElseThrow();
+        when(bookingRepository.findStatusById(1L)).thenReturn(Optional.of(BookingStatus.EN_ATTENTE));
+        when(bookingRepository.findByIdForUpdate(1L)).thenAnswer(call -> Optional.of(pending(active, student)));
+        Page<Booking> bookings = new PageImpl<>(List.of(pending(active, student)), PageRequest.of(0, 20), 1);
+        when(bookingRepository.findByUserId(any(), any())).thenReturn(bookings);
+        when(bookingRepository.findAllBy(any())).thenReturn(bookings);
+        when(bookingRepository.findAllByStatus(any(), any())).thenReturn(bookings);
+        Notification notification = new Notification(student, 1L, "Hello", LocalDateTime.of(2030, 3, 4, 9, 0));
+        when(notificationRepository.findByUserId(any(), any())).thenReturn(new PageImpl<>(List.of(notification)));
+        when(notificationRepository.findByIdAndUserId(1L, student.getId())).thenReturn(Optional.of(notification));
         when(bookingRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(roomRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(equipmentRepository.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -133,6 +154,23 @@ class SecurityTest {
             "GET  | /api/rooms/available?start=2030-03-25T10:00&end=2030-03-25T12:00 | -                 | 400 | 200 | 200",
             "POST | /api/bookings | {\"roomId\":1,\"startTime\":\"2030-03-05T10:00\",\"endTime\":\"2030-03-05T12:00\",\"purpose\":\"TD\"} | 201 | 201 | 201",
             "POST | /api/bookings | {\"roomId\":2,\"startTime\":\"2030-03-05T10:00\",\"endTime\":\"2030-03-05T12:00\",\"purpose\":\"TD\"} | 404 | 404 | 404",
+            "GET  | /api/bookings/mine               | - | 200 | 200 | 200",
+            "GET  | /api/bookings/mine?size=101      | - | 400 | 400 | 400",
+            "GET  | /api/bookings                    | - | 403 | 403 | 200",
+            "GET  | /api/bookings?status=EN_ATTENTE  | - | 403 | 403 | 200",
+            "GET  | /api/bookings?status=UNKNOWN     | - | 403 | 403 | 400",
+            "POST | /api/bookings/1/approve          | - | 403 | 403 | 200",
+            "POST | /api/bookings/99/approve         | - | 403 | 403 | 404",
+            "POST | /api/bookings/1/reject           | {\"reason\":\"Travaux\"} | 403 | 403 | 200",
+            "POST | /api/bookings/1/reject           | {} | 403 | 403 | 400",
+            "POST | /api/bookings/1/reject           | -  | 403 | 403 | 400",
+            // Booking 1 and notification 1 belong to the student.
+            "POST | /api/bookings/1/cancel           | - | 200 | 403 | 200",
+            "POST | /api/bookings/99/cancel          | - | 404 | 404 | 404",
+            "GET  | /api/notifications               | - | 200 | 200 | 200",
+            "GET  | /api/notifications?page=-1       | - | 400 | 400 | 400",
+            "GET  | /api/notifications/unread-count  | - | 200 | 200 | 200",
+            "POST | /api/notifications/1/read        | - | 200 | 404 | 404",
     })
     void eachRoleGetsTheExpectedStatus(String method, String url, String body, int etudiant, int prof, int admin)
             throws Exception {
@@ -247,6 +285,17 @@ class SecurityTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    void adminSeesTheOwnerWithoutPasswordOrHash() throws Exception {
+        mvc.perform(get("/api/bookings").with(httpBasic(email(Role.ADMIN), PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].owner.length()").value(3))
+                .andExpect(jsonPath("$.content[0].owner.email").value(email(Role.ETUDIANT)))
+                .andExpect(content().string(not(containsString(HASH))))
+                .andExpect(content().string(not(containsString("password"))));
+    }
+
     // ---- web pages ----
 
     @Test
@@ -292,6 +341,12 @@ class SecurityTest {
     private static MockHttpServletRequestBuilder call(String method, String url, String body) {
         MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(method), url);
         return body == null ? request : request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static Booking pending(Room room, User owner) {
+        LocalDateTime start = LocalDateTime.of(2030, 3, 5, 10, 0);
+        return new Booking(room, owner, new TimeSlot(start, start.plusHours(2)), "TD",
+                BookingStatus.EN_ATTENTE, start.minusDays(1));
     }
 
     private static String email(Role role) {

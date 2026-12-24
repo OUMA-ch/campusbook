@@ -69,11 +69,25 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Aucune migration n'a été nécessaire : V2 contient déjà les colonnes et la contrainte.
 - `BookingRepositoryTest` utilise la vraie base, avec rollback après chaque test.
 
+## Validation, historique et notifications (étape 4)
+- Toutes les transitions sont dans l'entité `Booking` (`approve`, `reject`, `cancel`). Il n'y a pas de setter pour le statut : ne pas en ajouter.
+  - Accepter : avant le début seulement. Refuser : possible même après le début, pour fermer une vieille demande.
+  - Annuler : le propriétaire avant le début, l'admin avant la fin (aussi pour ses propres réservations). `decided_by` garde seulement l'admin qui accepte ou refuse, pas celui qui annule.
+- Actions simultanées : `BookingService.lockBooking` lit le statut, verrouille la ligne, puis compare. Si le statut a changé pendant l'attente : 409. Le verrou seul ne suffit pas, car une réservation juste acceptée peut encore être annulée.
+- Le droit d'annuler dépend du propriétaire : il est vérifié dans `BookingService` seulement (403), l'URL demande juste un login.
+- Listes paginées : `PageQuery` (20 par défaut, 100 au maximum, sinon 400) et `PageResponse`, dans le package `page`. La plus récente d'abord = tri par `id` décroissant (ordre de création, pas la date du créneau).
+- Package `notification` : il ne dépend pas de `booking` (il garde seulement `bookingId`). `BookingNotifier` (dans `booking`) choisit les destinataires et écrit les messages, en anglais.
+- `NotificationService.send` est en `Propagation.MANDATORY` : impossible de l'appeler sans la transaction de l'action.
+- `Notification` coupe le message à 255 caractères avec `…`. La date et la salle sont au début ; la raison complète reste dans `rejectionReason`.
+- La notification d'un autre utilisateur donne 404, pas 403.
+- Aucune migration n'a été nécessaire : V2 contient déjà `decided_by`, `rejection_reason` et `notifications`.
+- `BookingTransactionTest` fait de vrais commits dans la base, puis supprime ses lignes `TEST` par id. Ne pas lancer les classes de test en parallèle : elles partagent la même base.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
 2. Login et rôles — **fait**
 3. Réservation, recherche et limites — **fait**
-4. Validation, historique, notifications
+4. Validation, historique, notifications — **fait**
 5. Interface web et planning du jour
 6. Tests d'intégration et couverture 70 %
 7. Docker, CI/CD, Terraform, AWS
