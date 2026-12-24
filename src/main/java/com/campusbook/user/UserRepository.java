@@ -16,6 +16,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmailIgnoreCase(String email);
 
+    /**
+     * Locks the row of the user until the end of the transaction, so two bookings of the same
+     * student at the same moment are checked one after the other.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where lower(u.email) = lower(:email)")
+    Optional<User> findByEmailForUpdate(String email);
+
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByRole(Role role);

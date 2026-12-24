@@ -56,10 +56,23 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Index uniques sur `lower(name)` et `lower(email)` (V3) : deux doublons simultanés donnent 409.
 - `SecurityTest` remplace les repositories par des mocks : il ne touche pas aux comptes de la base.
 
+## Réservation et recherche (étape 3)
+- Package `booking` : il dépend de `room` et `user`, jamais l'inverse. La recherche `GET /api/rooms/available` est donc aussi dans `booking` (`AvailabilityController`, `AvailabilityService`).
+- Heure : bean `Clock` (`ClockConfig`), fuseau `campusbook.time-zone` (Africa/Casablanca). Jamais `LocalDateTime.now()` ou `LocalDate.now()` sans ce `Clock`. Les tests utilisent une heure fixe.
+- Dates de l'API : heure locale du campus, format `2030-03-05T10:00` (secondes optionnelles). Un fuseau (`Z`, `+01:00`) est refusé (400) au lieu d'être ignoré.
+- `TimeSlotValidator` contient les règles de date, partagées par la réservation et la recherche. Une réservation reste dans la même journée (fin à minuit = 400).
+- Limites de l'étudiant : `campusbook.booking.student-max-advance-days` et `campusbook.booking.student-max-per-day`. La limite de 14 jours s'applique aussi à la recherche d'un étudiant (400).
+- L'utilisateur vient du login, jamais du corps de la requête.
+- `BookingService.create` verrouille l'utilisateur, puis la salle (`SELECT ... FOR UPDATE`), toujours dans cet ordre pour éviter un deadlock. Tout nouveau code qui verrouille les deux garde cet ordre.
+- Chevauchement vérifié dans le Service (`TimeSlot.overlaps`) et par la contrainte `bookings_no_overlap` (dernière protection, traduite en 409). `BookingStatus.BLOCKING` doit rester identique à la liste de la contrainte.
+- Un équipement inconnu dans la recherche donne une liste vide, pas une erreur.
+- Aucune migration n'a été nécessaire : V2 contient déjà les colonnes et la contrainte.
+- `BookingRepositoryTest` utilise la vraie base, avec rollback après chaque test.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
 2. Login et rôles — **fait**
-3. Réservation, recherche et limites
+3. Réservation, recherche et limites — **fait**
 4. Validation, historique, notifications
 5. Interface web et planning du jour
 6. Tests d'intégration et couverture 70 %
