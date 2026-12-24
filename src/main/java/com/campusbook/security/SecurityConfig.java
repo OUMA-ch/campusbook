@@ -1,6 +1,7 @@
 package com.campusbook.security;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,7 +10,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -24,7 +24,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Two separate configurations: the API (HTTP Basic, no session) and the web pages (form, session).
- * The role rules are also on the services (@PreAuthorize), so the future pages share them.
+ * The role rules are also on the services (@PreAuthorize), so the pages share them.
  */
 @Configuration
 @EnableMethodSecurity
@@ -44,10 +44,10 @@ public class SecurityConfig {
     SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"CampusBook\"");
-            writeProblem(response, HttpStatus.UNAUTHORIZED, "A valid email and password are required");
+            writeProblem(response, HttpStatus.UNAUTHORIZED, "Un email et un mot de passe valides sont obligatoires.");
         };
         AccessDeniedHandler forbidden = (request, response, ex) ->
-                writeProblem(response, HttpStatus.FORBIDDEN, "Your role does not allow this action");
+                writeProblem(response, HttpStatus.FORBIDDEN, "Votre rôle ne permet pas cette action.");
 
         return http
                 .securityMatcher("/api/**")
@@ -75,9 +75,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         // Internal forward to /error: without this, an API error becomes a redirect to /login.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/health", "/css/**", "/js/**", "/icon.svg").permitAll()
                         .anyRequest().authenticated())
-                .formLogin(Customizer.withDefaults())
+                .formLogin(form -> form.loginPage("/login").permitAll())
+                .logout(logout -> logout.permitAll())
+                // Only our own files: the browser refuses any script or style coming from elsewhere.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'")))
                 .build();
     }
 
@@ -86,6 +90,8 @@ public class SecurityConfig {
             throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        // Without this, the servlet container writes ISO-8859-1 and breaks the accents.
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write("{\"title\":\"%s\",\"status\":%d,\"detail\":\"%s\"}"
                 .formatted(status.getReasonPhrase(), status.value(), detail));
     }

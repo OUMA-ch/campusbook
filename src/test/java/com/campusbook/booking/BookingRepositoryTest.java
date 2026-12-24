@@ -78,6 +78,23 @@ class BookingRepositoryTest {
     }
 
     @Test
+    void planningQueryKeepsOnlyBlockingBookingsOfActiveRoomsOnThatDay() {
+        book(small, NOON, NOON.plusHours(1), BookingStatus.EN_ATTENTE);
+        book(big, TEN, NOON, BookingStatus.CONFIRMEE);
+        book(small, TEN, NOON, BookingStatus.REFUSEE);
+        book(small, TEN.plusDays(1), NOON.plusDays(1), BookingStatus.CONFIRMEE);
+        entityManager.flush();
+        small.update(small.getName(), small.getCapacity(), Set.of(), false);
+        entityManager.flush();
+
+        LocalDateTime midnight = TEN.toLocalDate().atStartOfDay();
+        assertThat(bookingRepository.findInActiveRoomsBetween(BookingStatus.BLOCKING, midnight, midnight.plusDays(1)))
+                .filteredOn(booking -> booking.getUser().getId().equals(user.getId()))
+                .extracting(booking -> booking.getRoom().getId())
+                .containsExactly(big.getId());
+    }
+
+    @Test
     void databaseAcceptsTouchingSlots() {
         book(small, TEN, NOON, BookingStatus.CONFIRMEE);
         book(small, NOON, NOON.plusHours(2), BookingStatus.CONFIRMEE);

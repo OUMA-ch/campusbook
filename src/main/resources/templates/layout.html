@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="page(title, active, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · CampusBook'">CampusBook</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/icon.svg}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Aller au contenu</a>
+<header class="site-header">
+    <div class="container header-row">
+        <a class="brand" th:href="@{/}">CampusBook</a>
+        <th:block sec:authorize="isAuthenticated()">
+            <nav class="menu" aria-label="Menu principal">
+                <a th:href="@{/}" th:attr="aria-current=${active == 'planning' ? 'page' : null}">Planning</a>
+                <a th:href="@{/salles}" th:attr="aria-current=${active == 'search' ? 'page' : null}">Chercher une salle</a>
+                <a th:href="@{/mes-reservations}" th:attr="aria-current=${active == 'bookings' ? 'page' : null}">Mes réservations</a>
+                <a th:href="@{/notifications}" th:attr="aria-current=${active == 'notifications' ? 'page' : null}">Notifications
+                    <span class="counter" th:if="${unreadCount != null and unreadCount > 0}"><span
+                            th:text="${unreadCount}">2</span><span class="visually-hidden"> non lues</span></span></a>
+            </nav>
+            <form class="logout" method="post" th:action="@{/logout}">
+                <span class="account" sec:authentication="name">email</span>
+                <button class="button secondary small" type="submit">Se déconnecter</button>
+            </form>
+        </th:block>
+    </div>
+</header>
+<main id="content" class="container" tabindex="-1">
+    <th:block th:replace="${content}"/>
+</main>
+</body>
+</html>

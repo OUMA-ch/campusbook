@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Planning du jour', 'planning', ~{::section})}">
+<body>
+<section>
+    <h1>Planning du <span th:text="${#temporals.format(planning.date, 'dd/MM/yyyy')}">24/12/2026</span></h1>
+
+    <div class="toolbar">
+        <div class="button-group">
+            <a class="button secondary" rel="prev" th:href="@{/(date=${planning.date.minusDays(1)})}">Jour précédent</a>
+            <a class="button secondary" th:href="@{/}"
+               th:attr="aria-current=${planning.date == rules.today ? 'date' : null}">Aujourd'hui</a>
+            <a class="button secondary" rel="next" th:href="@{/(date=${planning.date.plusDays(1)})}">Jour suivant</a>
+        </div>
+        <form class="inline-form" method="get" th:action="@{/}">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" min="2000-01-01" max="2100-12-31" required
+                   th:value="${planning.date}">
+            <button class="button secondary" type="submit">Afficher</button>
+        </form>
+    </div>
+
+    <p th:replace="~{fragments :: studentRules}"></p>
+
+    <div class="card empty" th:if="${#lists.isEmpty(planning.rooms)}">
+        <h2>Aucune salle pour le moment</h2>
+        <p>L'administration n'a pas encore ajouté de salle active. Revenez plus tard.</p>
+    </div>
+
+    <th:block th:unless="${#lists.isEmpty(planning.rooms)}">
+        <ul class="legend" aria-label="Légende">
+            <li><span class="swatch free"></span>Libre : cliquez pour réserver</li>
+            <li><span class="swatch closed"></span>Libre, mais non réservable (heure passée ou date trop lointaine)</li>
+            <li><span class="swatch confirmee"></span>Réservé</li>
+            <li><span class="swatch en_attente"></span>En attente</li>
+            <li><span class="swatch mine"></span>Ma réservation</li>
+        </ul>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Planning des salles, défile horizontalement">
+            <table class="planning">
+                <caption class="visually-hidden">Une ligne par salle, une colonne par heure</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Salle</th>
+                    <th scope="col" th:each="hour : ${planning.hours}" th:text="${hour} + ' h'">8 h</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="room : ${planning.rooms}">
+                    <th scope="row">
+                        <span th:text="${room.name}">Salle A101</span>
+                        <span class="capacity" th:text="${room.capacity} + ' places'">40 places</span>
+                    </th>
+                    <td th:each="cell : ${room.cells}"
+                        th:with="start=${#numbers.formatInteger(cell.hour, 2) + ':00'}, end=${#numbers.formatInteger(cell.hour + 1, 2) + ':00'}">
+                        <a class="slot free" th:if="${cell.bookable}"
+                           th:href="@{/reserver(roomId=${room.id},date=${planning.date},start=${start},end=${end})}"
+                           th:attr="aria-label=|Libre : réserver ${room.name} de ${start} à ${end}|">Libre</a>
+                        <span class="slot closed" th:if="${!cell.bookable and #lists.isEmpty(cell.bookings)}">Libre</span>
+                        <span class="slot" th:each="busy : ${cell.bookings}"
+                              th:classappend="${#strings.toLowerCase(busy.status.name())} + (${busy.mine} ? ' mine' : '')">
+                            <strong th:if="${busy.mine}">Ma réservation</strong>
+                            <span th:text="${busy.status.name() == 'EN_ATTENTE' ? 'En attente' : (busy.mine ? 'Confirmée' : 'Réservé')}">Réservé</span>
+                            <small th:text="${#temporals.format(busy.startTime, 'HH:mm')} + '–' + ${#temporals.format(busy.endTime, 'HH:mm')}">10:00–12:00</small>
+                        </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+</section>
+</body>
+</html>

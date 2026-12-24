@@ -52,7 +52,7 @@ public class NotificationService {
     @Transactional
     public NotificationResponse markAsRead(String email, Long id) {
         Notification notification = notificationRepository.findByIdAndUserId(id, userId(email))
-                .orElseThrow(() -> new NotFoundException("Notification " + id + " not found"));
+                .orElseThrow(() -> new NotFoundException("Notification " + id + " introuvable."));
         notification.markAsRead();
         return NotificationResponse.from(notification);
     }
@@ -60,6 +60,6 @@ public class NotificationService {
     private Long userId(String email) {
         return userRepository.findByEmailIgnoreCase(email)
                 .map(User::getId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
     }
 }

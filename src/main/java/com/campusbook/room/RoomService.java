@@ -54,7 +54,7 @@ public class RoomService {
         int capacity = validCapacity(request.capacity());
         Set<Equipment> equipments = loadEquipments(request.equipmentIds());
         if (roomRepository.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Room '" + name + "' already exists");
+            throw new ConflictException("La salle « " + name + " » existe déjà.");
         }
         Room room = roomRepository.save(new Room(name, capacity, equipments));
         return RoomResponse.from(room);
@@ -67,12 +67,12 @@ public class RoomService {
         String name = validName(request.name());
         int capacity = validCapacity(request.capacity());
         if (request.active() == null) {
-            throw new InvalidRequestException("Room active flag is required");
+            throw new InvalidRequestException("Il faut préciser si la salle est active.");
         }
         Set<Equipment> equipments = loadEquipments(request.equipmentIds());
         // "AndIdNot": the room may keep its own name without a conflict.
         if (roomRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
-            throw new ConflictException("Room '" + name + "' already exists");
+            throw new ConflictException("La salle « " + name + " » existe déjà.");
         }
         room.update(name, capacity, equipments, request.active());
         // No save() needed: the room is managed, Hibernate flushes the changes at commit.
@@ -81,7 +81,7 @@ public class RoomService {
 
     private Room getRoom(Long id) {
         return roomRepository.findWithEquipmentsById(id)
-                .orElseThrow(() -> new NotFoundException("Room " + id + " not found"));
+                .orElseThrow(() -> new NotFoundException("Salle " + id + " introuvable."));
     }
 
     private Set<Equipment> loadEquipments(List<Long> equipmentIds) {
@@ -90,33 +90,33 @@ public class RoomService {
         }
         // Not contains(null): immutable lists (List.of) throw NullPointerException on it.
         if (equipmentIds.stream().anyMatch(Objects::isNull)) {
-            throw new InvalidRequestException("Equipment ids must not be null");
+            throw new InvalidRequestException("Un équipement choisi n'est pas valide.");
         }
         Set<Long> wantedIds = new LinkedHashSet<>(equipmentIds);
         List<Equipment> found = equipmentRepository.findAllById(wantedIds);
         if (found.size() != wantedIds.size()) {
             Set<Long> foundIds = found.stream().map(Equipment::getId).collect(Collectors.toSet());
             List<Long> missing = wantedIds.stream().filter(wanted -> !foundIds.contains(wanted)).toList();
-            throw new NotFoundException("Equipment not found: " + missing);
+            throw new NotFoundException("Équipements introuvables : " + missing);
         }
         return new HashSet<>(found);
     }
 
     private static String validName(String rawName) {
         if (rawName == null || rawName.isBlank()) {
-            throw new InvalidRequestException("Room name is required");
+            throw new InvalidRequestException("Le nom de la salle est obligatoire.");
         }
         String name = rawName.strip();
         if (name.length() > MAX_NAME_LENGTH) {
             throw new InvalidRequestException(
-                    "Room name must be at most " + MAX_NAME_LENGTH + " characters");
+                    "Le nom de la salle ne doit pas dépasser " + MAX_NAME_LENGTH + " caractères.");
         }
         return name;
     }
 
     private static int validCapacity(Integer capacity) {
         if (capacity == null || capacity <= 0) {
-            throw new InvalidRequestException("Room capacity must be greater than 0");
+            throw new InvalidRequestException("La capacité de la salle doit être supérieure à 0.");
         }
         return capacity;
     }

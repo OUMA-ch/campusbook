@@ -23,18 +23,39 @@ public class TimeSlotValidator {
 
     public TimeSlot validSlot(LocalDateTime start, LocalDateTime end) {
         if (start == null || end == null) {
-            throw new InvalidRequestException("Start and end times are required");
+            throw new InvalidRequestException("Le début et la fin sont obligatoires.");
         }
         if (!end.isAfter(start)) {
-            throw new InvalidRequestException("End time must be after start time");
+            throw new InvalidRequestException("L'heure de fin doit être après l'heure de début.");
         }
         if (!start.toLocalDate().equals(end.toLocalDate())) {
-            throw new InvalidRequestException("Start and end must be on the same day");
+            throw new InvalidRequestException("Le début et la fin doivent être le même jour.");
         }
         if (start.isBefore(LocalDateTime.now(clock))) {
-            throw new InvalidRequestException("Start time must not be in the past");
+            throw new InvalidRequestException("Le début ne doit pas être dans le passé.");
         }
         return new TimeSlot(start, end);
+    }
+
+    /** Would this slot respect the date rules? Used to show what can be clicked in the planning. */
+    public boolean isBookable(Role role, LocalDateTime start, LocalDateTime end) {
+        try {
+            checkAdvanceLimit(role, validSlot(start, end));
+            return true;
+        } catch (InvalidRequestException ex) {
+            return false;
+        }
+    }
+
+    public BookingRules rulesFor(Role role) {
+        LocalDate today = LocalDate.now(clock);
+        return role == Role.ETUDIANT
+                ? new BookingRules(true, today, lastDayOfStudent(), FrenchText.duration(properties.studentMaxPerDay()))
+                : new BookingRules(false, today, null, null);
+    }
+
+    private LocalDate lastDayOfStudent() {
+        return LocalDate.now(clock).plusDays(properties.studentMaxAdvanceDays());
     }
 
     /** Only the date counts: on the last allowed day, every hour is accepted. */
@@ -42,10 +63,9 @@ public class TimeSlotValidator {
         if (role != Role.ETUDIANT) {
             return;
         }
-        LocalDate lastDay = LocalDate.now(clock).plusDays(properties.studentMaxAdvanceDays());
-        if (slot.start().toLocalDate().isAfter(lastDay)) {
-            throw new InvalidRequestException("A student can book at most "
-                    + properties.studentMaxAdvanceDays() + " days in advance");
+        if (slot.start().toLocalDate().isAfter(lastDayOfStudent())) {
+            throw new InvalidRequestException("Un étudiant peut réserver au maximum "
+                    + properties.studentMaxAdvanceDays() + " jours à l'avance.");
         }
     }
 }

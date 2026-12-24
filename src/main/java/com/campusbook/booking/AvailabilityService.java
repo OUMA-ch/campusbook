@@ -35,11 +35,11 @@ public class AvailabilityService {
                                             Integer minCapacity, List<Long> equipmentIds) {
         TimeSlot slot = slotValidator.validSlot(start, end);
         if (minCapacity != null && minCapacity <= 0) {
-            throw new InvalidRequestException("Minimum capacity must be greater than 0");
+            throw new InvalidRequestException("La capacité minimale doit être supérieure à 0.");
         }
         Set<Long> wantedIds = validEquipmentIds(equipmentIds);
         User user = userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
         // Same limit as the booking: do not propose a room that the student cannot book.
         slotValidator.checkAdvanceLimit(user.getRole(), slot);
 
@@ -55,7 +55,7 @@ public class AvailabilityService {
             return Set.of();
         }
         if (equipmentIds.stream().anyMatch(Objects::isNull)) {
-            throw new InvalidRequestException("Equipment ids must not be empty");
+            throw new InvalidRequestException("Un équipement choisi n'est pas valide.");
         }
         return equipmentIds.stream().collect(Collectors.toSet());
     }

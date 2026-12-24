@@ -4,7 +4,8 @@ Projet DevOps : application de réservation de salles pour un campus.
 
 ## Communication
 - Répondre en darija marocaine en lettres latines, avec les termes techniques en français.
-- Le code (classes, méthodes, variables, messages d'erreur) est écrit en anglais.
+- Le code (classes, méthodes, variables, commentaires, logs) est écrit en anglais.
+- Tout ce que l'utilisateur voit est en français avec les accents : pages, messages d'erreur et de validation (aussi dans l'API), notifications. Dates `24/12/2026`, heures `10:00`.
 - Expliquer simplement le pourquoi de chaque choix.
 
 ## Contexte technique
@@ -46,8 +47,8 @@ Projet DevOps : application de réservation de salles pour un campus.
 ## Sécurité (étape 2)
 - Deux configurations dans `SecurityConfig` :
   - `/api/**` : HTTP Basic, sans session, CSRF désactivé seulement ici. 401 et 403 en `ProblemDetail`, jamais de redirection.
-  - Le reste : login par formulaire (page par défaut jusqu'à l'étape 5), session, CSRF activé. Seul `/actuator/health` est public.
-- Les droits sont vérifiés deux fois : par URL dans `SecurityConfig` (refus avant de lire le corps) et par `@PreAuthorize` / `@PostAuthorize` sur les Services (partagés avec les futures pages). Une nouvelle action réservée à un rôle doit avoir les deux.
+  - Le reste : login par formulaire (`/login`, notre page), session, CSRF activé. Sont publics : `/login`, `/actuator/health`, et les fichiers `/css/**`, `/js/**`, `/icon.svg`. Un en-tête CSP refuse tout script ou style qui ne vient pas de nous (donc pas de `style=` ni de `<script>` dans les pages).
+- Les droits sont vérifiés deux fois : par URL dans `SecurityConfig` (refus avant de lire le corps) et par `@PreAuthorize` / `@PostAuthorize` sur les Services (partagés avec les pages). Une nouvelle action réservée à un rôle doit avoir les deux.
 - Une salle inactive (`includeInactive=true` ou `GET /api/rooms/{id}`) : ADMIN seulement, sinon 403.
 - L'email sert d'identifiant. Il est enregistré en minuscules et ne change pas avec PUT.
 - Mot de passe : BCrypt, 8 caractères au minimum, 72 octets au maximum. Jamais de mot de passe ni de hash dans une réponse, un log ou Git (`toString()` masqué dans les requêtes).
@@ -76,12 +77,24 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Actions simultanées : `BookingService.lockBooking` lit le statut, verrouille la ligne, puis compare. Si le statut a changé pendant l'attente : 409. Le verrou seul ne suffit pas, car une réservation juste acceptée peut encore être annulée.
 - Le droit d'annuler dépend du propriétaire : il est vérifié dans `BookingService` seulement (403), l'URL demande juste un login.
 - Listes paginées : `PageQuery` (20 par défaut, 100 au maximum, sinon 400) et `PageResponse`, dans le package `page`. La plus récente d'abord = tri par `id` décroissant (ordre de création, pas la date du créneau).
-- Package `notification` : il ne dépend pas de `booking` (il garde seulement `bookingId`). `BookingNotifier` (dans `booking`) choisit les destinataires et écrit les messages, en anglais.
+- Package `notification` : il ne dépend pas de `booking` (il garde seulement `bookingId`). `BookingNotifier` (dans `booking`) choisit les destinataires et écrit les messages, en français.
 - `NotificationService.send` est en `Propagation.MANDATORY` : impossible de l'appeler sans la transaction de l'action.
 - `Notification` coupe le message à 255 caractères avec `…`. La date et la salle sont au début ; la raison complète reste dans `rejectionReason`.
 - La notification d'un autre utilisateur donne 404, pas 403.
 - Aucune migration n'a été nécessaire : V2 contient déjà `decided_by`, `rejection_reason` et `notifications`.
 - `BookingTransactionTest` fait de vrais commits dans la base, puis supprime ses lignes `TEST` par id. Ne pas lancer les classes de test en parallèle : elles partagent la même base.
+
+## Pages web des utilisateurs (étape 5, partie A)
+- Package `web` : les contrôleurs de pages (`@Controller`). Ils appellent seulement les Services, jamais les Repository. Les formulaires restent en texte (`FormValues` les lit), pour réafficher une valeur fausse.
+- Pages : `/login`, `/` (planning), `/salles`, `/reserver`, `/mes-reservations`, `/mes-reservations/{id}/annuler`, `/notifications`. Pas de lien vers l'admin avant la partie B.
+- Templates : `layout.html` (en-tête et menu), `fragments.html` (messages, statut, pagination). Toujours `th:text`, jamais `th:utext`. Formulaires avec `th:action` (ajoute le jeton CSRF), puis redirection après un succès.
+- Tout marche sans JavaScript : l'annulation se confirme sur une vraie page. `app.js` met seulement à jour le créneau rappelé.
+- `PlanningService` sert la page d'accueil et `GET /api/planning?date=`. `PlanningResponse` ne contient jamais le nom, l'email ni le motif : ne pas en ajouter. Une case est cliquable selon `TimeSlotValidator.isBookable` (mêmes règles que la réservation).
+- `Booking.isCancellable` est la règle de `cancel` : elle décide aussi si le bouton Annuler est affiché. La réservation d'un autre donne 404 sur la page de confirmation.
+- Erreurs : `GlobalExceptionHandler` seulement pour les `@RestController`, `PageExceptionHandler` pour `web`. Le reste passe par `ErrorPageController` (`/error`) : `ProblemDetail` pour `/api/**`, page HTML sinon. Textes dans `ErrorText`, sans détail technique.
+- Profil `demo` (`DemoDataInitializer`), jamais actif par défaut : seulement si aucune salle n'existe (même inactive), avec `APP_DEMO_PASSWORD`. Une seule transaction : tout est créé, ou rien. Comptes : `admin@`, `prof@` et `etudiant@demo.campusbook.test`.
+- Dépendances ajoutées : `spring-boot-starter-thymeleaf` et `thymeleaf-extras-springsecurity6`.
+- Aucune migration n'a été nécessaire.
 
 ## Étapes du projet
 1. Salles et équipements — **fait**
@@ -89,6 +102,8 @@ Projet DevOps : application de réservation de salles pour un campus.
 3. Réservation, recherche et limites — **fait**
 4. Validation, historique, notifications — **fait**
 5. Interface web et planning du jour
+   - Partie A, pages des utilisateurs et mode démo — **fait**
+   - Partie B, pages de l'admin
 6. Tests d'intégration et couverture 70 %
 7. Docker, CI/CD, Terraform, AWS
 8. Ansible
@@ -100,4 +115,5 @@ Avancer une étape à la fois, et attendre l'accord avant de commencer la suivan
 docker compose up -d --wait
 .\mvnw.cmd test
 $env:SERVER_PORT = "8081"; .\mvnw.cmd spring-boot:run
+# Mode démo : ajouter $env:SPRING_PROFILES_ACTIVE = "demo" et $env:APP_DEMO_PASSWORD
 ```

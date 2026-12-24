@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Chercher une salle', 'search', ~{::section})}">
+<body>
+<section>
+    <h1>Chercher une salle</h1>
+    <p th:replace="~{fragments :: studentRules}"></p>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <form class="card" method="get" th:action="@{/salles}">
+        <div class="field-row">
+            <div class="field">
+                <label for="date">Date</label>
+                <input id="date" name="date" type="date" required th:value="${form.date}"
+                       th:min="${rules.today}" th:max="${rules.lastDay}">
+            </div>
+            <div class="field">
+                <label for="start">Heure de début</label>
+                <input id="start" name="start" type="time" required th:value="${form.start}">
+            </div>
+            <div class="field">
+                <label for="end">Heure de fin</label>
+                <input id="end" name="end" type="time" required th:value="${form.end}">
+            </div>
+            <div class="field">
+                <label for="capacity">Capacité minimale <span class="muted">(facultatif)</span></label>
+                <input id="capacity" name="capacity" type="number" min="1" inputmode="numeric"
+                       th:value="${form.capacity}">
+            </div>
+        </div>
+        <fieldset th:unless="${#lists.isEmpty(equipments)}">
+            <legend>Équipements nécessaires <span class="muted">(facultatif)</span></legend>
+            <div class="checks">
+                <label th:each="equipment : ${equipments}">
+                    <input type="checkbox" name="equipmentIds" th:value="${equipment.id}"
+                           th:checked="${#lists.contains(form.equipmentIds, equipment.id)}">
+                    <span th:text="${equipment.name}">Projecteur</span>
+                </label>
+            </div>
+        </fieldset>
+        <button class="button" type="submit">Chercher</button>
+    </form>
+
+    <th:block th:if="${rooms != null}">
+        <h2 aria-live="polite"
+            th:text="${#lists.size(rooms) == 0 ? 'Aucune salle libre' : (#lists.size(rooms) == 1 ? '1 salle libre' : #lists.size(rooms) + ' salles libres')}">3 salles libres</h2>
+        <div class="card empty" th:if="${#lists.isEmpty(rooms)}">
+            <p>Aucune salle ne correspond à votre recherche. Essayez une autre heure, une capacité plus petite ou moins d'équipements.</p>
+        </div>
+        <ul class="results">
+            <li class="card result" th:each="room : ${rooms}">
+                <div>
+                    <h3 th:text="${room.name}">Salle A101</h3>
+                    <p class="muted"><span th:text="${room.capacity} + ' places'">40 places</span><span
+                            th:each="equipment : ${room.equipments}" th:text="' · ' + ${equipment.name}"> · Projecteur</span></p>
+                </div>
+                <a class="button"
+                   th:href="@{/reserver(roomId=${room.id},date=${form.date},start=${form.start},end=${form.end})}"
+                   th:attr="aria-label=|Réserver ${room.name}|">Réserver</a>
+            </li>
+        </ul>
+    </th:block>
+</section>
+</body>
+</html>

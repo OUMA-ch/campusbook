@@ -1,6 +1,7 @@
 package com.campusbook.booking;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import com.campusbook.error.ConflictException;
 import com.campusbook.room.Room;
@@ -81,7 +82,7 @@ public class Booking {
     public void approve(User admin, LocalDateTime now) {
         requirePending();
         if (!now.isBefore(startTime)) {
-            throw new ConflictException("Booking " + id + " has already started");
+            throw new ConflictException("Cette réservation a déjà commencé.");
         }
         status = BookingStatus.CONFIRMEE;
         decidedBy = admin;
@@ -98,17 +99,23 @@ public class Booking {
     /** EN_ATTENTE or CONFIRMEE -> ANNULEE, before the start for the owner, before the end for an admin. */
     public void cancel(boolean byAdmin, LocalDateTime now) {
         if (status != BookingStatus.EN_ATTENTE && status != BookingStatus.CONFIRMEE) {
-            throw new ConflictException("Booking " + id + " is already " + status);
+            throw new ConflictException("Cette réservation est déjà " + status.label().toLowerCase(Locale.FRENCH) + ".");
         }
-        if (!now.isBefore(byAdmin ? endTime : startTime)) {
-            throw new ConflictException("Booking " + id + " has already " + (byAdmin ? "ended" : "started"));
+        if (!isCancellable(byAdmin, now)) {
+            throw new ConflictException("Cette réservation " + (byAdmin ? "est déjà terminée." : "a déjà commencé."));
         }
         status = BookingStatus.ANNULEE;
     }
 
+    /** Same rule as cancel: the pages use it to show the button only when it would work. */
+    public boolean isCancellable(boolean byAdmin, LocalDateTime now) {
+        return BookingStatus.BLOCKING.contains(status) && now.isBefore(byAdmin ? endTime : startTime);
+    }
+
     private void requirePending() {
         if (status != BookingStatus.EN_ATTENTE) {
-            throw new ConflictException("Booking " + id + " is not pending: it is " + status);
+            throw new ConflictException("Cette réservation n'est plus en attente : elle est "
+                    + status.label().toLowerCase(Locale.FRENCH) + ".");
         }
     }
 

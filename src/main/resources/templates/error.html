@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(${text.title}, 'error', ~{::section})}">
+<body>
+<section class="card narrow empty">
+    <p class="error-code" th:text="'Erreur ' + ${status}">Erreur 404</p>
+    <h1 th:text="${text.title}">Page introuvable</h1>
+    <p th:text="${text.message}">Cette adresse n'existe pas.</p>
+    <a class="button" th:href="@{/}">Aller au planning</a>
+</section>
+</body>
+</html>

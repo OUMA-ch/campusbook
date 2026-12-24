@@ -20,11 +20,11 @@ public record PageQuery(Integer page, Integer size) {
         int number = page == null ? 0 : page;
         int length = size == null ? DEFAULT_SIZE : size;
         if (length < 1 || length > MAX_SIZE) {
-            throw new InvalidRequestException("Page size must be between 1 and " + MAX_SIZE);
+            throw new InvalidRequestException("La taille de la page doit être entre 1 et " + MAX_SIZE + ".");
         }
         // The database offset (page * size) must fit in an int.
         if (number < 0 || (long) number * length > Integer.MAX_VALUE) {
-            throw new InvalidRequestException("Page number is not valid");
+            throw new InvalidRequestException("Le numéro de page n'est pas valide.");
         }
         return PageRequest.of(number, length, Sort.by(Sort.Direction.DESC, "id"));
     }

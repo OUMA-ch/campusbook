@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Annuler une réservation', 'bookings', ~{::section})}">
+<body>
+<section class="medium" th:with="booking=${mine.booking}">
+    <h1 th:text="${mine.cancellable} ? 'Annuler cette réservation ?' : 'Annulation impossible'">Annuler cette réservation ?</h1>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+    <div class="card">
+        <dl class="summary">
+            <div><dt>Salle</dt><dd><strong th:text="${booking.room.name}">Salle A101</strong></dd></div>
+            <div><dt>Créneau</dt><dd><strong
+                    th:text="|${#temporals.format(booking.startTime, 'dd/MM/yyyy')}, de ${#temporals.format(booking.startTime, 'HH:mm')} à ${#temporals.format(booking.endTime, 'HH:mm')}|">24/12/2026, de 10:00 à 12:00</strong></dd></div>
+            <div><dt>Statut</dt><dd><span th:replace="~{fragments :: status(${booking.status})}">Confirmée</span></dd></div>
+            <div><dt>Motif</dt><dd class="wrap" th:text="${booking.purpose}">Révision</dd></div>
+        </dl>
+        <p th:if="${mine.cancellable}">La salle redeviendra libre pour les autres. Vous ne pourrez pas revenir en arrière.</p>
+        <p th:unless="${mine.cancellable}">Cette réservation est terminée, a déjà commencé, ou n'est plus active.</p>
+        <div class="actions">
+            <form method="post" th:if="${mine.cancellable}"
+                  th:action="@{/mes-reservations/{id}/annuler(id=${booking.id})}">
+                <button class="button danger" type="submit">Oui, annuler</button>
+            </form>
+            <a class="button secondary" th:href="@{/mes-reservations}"
+               th:text="${mine.cancellable} ? 'Non, garder ma réservation' : 'Retour à mes réservations'">Non, garder ma réservation</a>
+        </div>
+    </div>
+</section>
+</body>
+</html>

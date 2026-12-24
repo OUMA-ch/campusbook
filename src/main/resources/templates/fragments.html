@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<th:block th:fragment="messages">
+    <p class="alert success" role="status" th:if="${success}" th:text="${success}">Succès</p>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+</th:block>
+
+<p class="alert info" th:fragment="studentRules" th:if="${rules.needsApproval}">
+    En tant qu'étudiant, vous pouvez réserver
+    <strong th:text="${rules.maxPerDay} + ' par jour'">2 h par jour</strong> au maximum, jusqu'au
+    <strong th:text="${#temporals.format(rules.lastDay, 'dd/MM/yyyy')}">07/01/2027</strong>.
+    Chaque demande attend la validation d'un administrateur.
+</p>
+
+<span th:fragment="status(status)" class="badge" th:classappend="${#strings.toLowerCase(status.name())}"
+      th:text="${status.label}">Confirmée</span>
+
+<nav class="pagination" aria-label="Pages" th:fragment="pagination(list, path)" th:if="${list.totalPages > 1}">
+    <a class="button secondary" rel="prev" th:if="${list.page > 0}"
+       th:href="@{${path}(page=${list.page - 1})}">Page précédente</a>
+    <span th:text="|Page ${list.page + 1} sur ${list.totalPages}|">Page 1 sur 3</span>
+    <a class="button secondary" rel="next" th:if="${list.page + 1 < list.totalPages}"
+       th:href="@{${path}(page=${list.page + 1})}">Page suivante</a>
+</nav>
+
+</body>
+</html>

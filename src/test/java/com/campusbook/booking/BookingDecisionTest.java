@@ -94,7 +94,7 @@ class BookingDecisionTest {
         assertThat(at(BEFORE).approve("admin", 7L).status()).isEqualTo(BookingStatus.CONFIRMEE);
 
         assertThat(booking.getDecidedBy()).isSameAs(admin);
-        verify(notificationService).send(eq(student), eq(7L), contains("approved: 2030-03-05 10:00-12:00, room 'A101'"));
+        verify(notificationService).send(eq(student), eq(7L), contains("confirmée : 05/03/2030, 10:00-12:00, salle « A101 »"));
         verifyNoMoreInteractions(notificationService);
     }
 
@@ -116,7 +116,7 @@ class BookingDecisionTest {
         assertThat(response.status()).isEqualTo(BookingStatus.REFUSEE);
         assertThat(response.rejectionReason()).isEqualTo("Travaux");
         assertThat(booking.getDecidedBy()).isSameAs(admin);
-        verify(notificationService).send(eq(student), eq(7L), contains("Reason: Travaux"));
+        verify(notificationService).send(eq(student), eq(7L), contains("Raison : Travaux"));
         verifyNoMoreInteractions(notificationService);
     }
 
@@ -167,7 +167,7 @@ class BookingDecisionTest {
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.ANNULEE);
         if (actor.equals("admin")) {
-            verify(notificationService).send(eq(student), eq(7L), contains("cancelled by an admin"));
+            verify(notificationService).send(eq(student), eq(7L), contains("annulée par un administrateur"));
         }
         verifyNoMoreInteractions(notificationService);
         verify(bookingRepository, never()).delete(any());
@@ -234,8 +234,8 @@ class BookingDecisionTest {
     void requestOfAStudentNotifiesEveryAdmin() {
         at(BEFORE).create("student", request());
 
-        verify(notificationService).send(eq(admin), eq(7L), contains("from student"));
-        verify(notificationService).send(eq(otherAdmin), eq(7L), contains("from student"));
+        verify(notificationService).send(eq(admin), eq(7L), contains("par student"));
+        verify(notificationService).send(eq(otherAdmin), eq(7L), contains("par student"));
         verifyNoMoreInteractions(notificationService);
     }
 

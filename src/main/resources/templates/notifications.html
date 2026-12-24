@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Notifications', 'notifications', ~{::section})}">
+<body>
+<section>
+    <h1>Notifications</h1>
+
+    <div class="card empty" th:if="${notifications.totalElements == 0}">
+        <h2>Aucune notification</h2>
+        <p>Vous serez prévenu ici quand une de vos demandes change.</p>
+    </div>
+    <div class="card empty" th:if="${notifications.totalElements > 0 and #lists.isEmpty(notifications.content)}">
+        <p>Cette page est vide.</p>
+        <a class="button secondary" th:href="@{/notifications}">Revenir à la première page</a>
+    </div>
+
+    <ul class="results">
+        <li class="card result" th:each="notification : ${notifications.content}"
+            th:classappend="${notification.read} ? '' : 'unread'">
+            <div>
+                <p class="wrap" th:text="${notification.message}">Votre réservation est confirmée</p>
+                <p class="muted"><span class="badge" th:classappend="${notification.read} ? 'annulee' : 'new'"
+                                       th:text="${notification.read} ? 'Lue' : 'Non lue'">Non lue</span>
+                    <span th:text="${#temporals.format(notification.createdAt, 'dd/MM/yyyy HH:mm')}">24/12/2026 10:00</span></p>
+            </div>
+            <form method="post" th:unless="${notification.read}"
+                  th:action="@{/notifications/{id}/lue(id=${notification.id})}">
+                <input type="hidden" name="page" th:value="${notifications.page}">
+                <button class="button secondary" type="submit">Marquer comme lue</button>
+            </form>
+        </li>
+    </ul>
+    <nav th:replace="~{fragments :: pagination(${notifications}, '/notifications')}"></nav>
+</section>
+</body>
+</html>

@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.campusbook.error.ConflictException;
@@ -14,7 +15,11 @@ import com.campusbook.error.InvalidRequestException;
 
 /** Creates the first admin at startup from environment variables, if there is no admin yet. */
 @Component
+@Order(FirstAdminInitializer.ORDER)
 public class FirstAdminInitializer implements ApplicationRunner {
+
+    /** The demo data comes after, so a real first admin is never replaced by the demo one. */
+    public static final int ORDER = 0;
 
     static final String NAME = "APP_ADMIN_NAME";
     static final String EMAIL = "APP_ADMIN_EMAIL";

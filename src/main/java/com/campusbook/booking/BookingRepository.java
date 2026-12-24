@@ -33,6 +33,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @EntityGraph(attributePaths = "room")
     Page<Booking> findByUserId(Long userId, Pageable pageable);
 
+    @EntityGraph(attributePaths = "room")
+    Optional<Booking> findByIdAndUserId(Long id, Long userId);
+
     @EntityGraph(attributePaths = {"room", "user"})
     Page<Booking> findAllBy(Pageable pageable);
 
@@ -46,6 +49,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Booking> findByRoomBetween(Long roomId, Collection<BookingStatus> statuses,
                                     LocalDateTime from, LocalDateTime to);
+
+    /** For the planning. Only the ids of the room and the user are read, so there is no join to load. */
+    @Query("""
+            select b from Booking b
+            where b.room.active = true and b.status in :statuses
+              and b.startTime < :to and b.endTime > :from
+            order by b.startTime, b.id
+            """)
+    List<Booking> findInActiveRoomsBetween(Collection<BookingStatus> statuses,
+                                           LocalDateTime from, LocalDateTime to);
 
     /** All rooms together: the daily limit is per student, not per room. */
     @Query("""

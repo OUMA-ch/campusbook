@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Réserver une salle', 'search', ~{::section})}">
+<body>
+<section class="medium">
+    <h1>Réserver une salle</h1>
+
+    <div class="alert error" role="alert" th:if="${error}">
+        <p><strong th:text="${error}">Erreur</strong></p>
+        <p th:unless="${conflict}">Corrigez les champs ci-dessous, puis envoyez de nouveau.</p>
+        <p th:if="${conflict}">Votre texte est conservé. Changez la date ou l'heure ci-dessous, ou
+            <a th:href="@{/salles(date=${form.date},start=${form.start},end=${form.end})}">cherchez une autre salle libre</a>.</p>
+    </div>
+
+    <p th:replace="~{fragments :: studentRules}"></p>
+
+    <form class="card" method="post" th:action="@{/reserver}">
+        <dl class="summary">
+            <div>
+                <dt>Salle</dt>
+                <dd><strong th:text="${room.name}">Salle A101</strong>
+                    <span class="muted"><span th:text="${room.capacity} + ' places'">40 places</span><span
+                            th:each="equipment : ${room.equipments}" th:text="' · ' + ${equipment.name}"> · Projecteur</span></span></dd>
+            </div>
+            <div th:if="${chosenStart != null and chosenEnd != null}">
+                <dt>Créneau</dt>
+                <dd><strong id="slot-summary" aria-live="polite"
+                            th:text="|${#temporals.format(chosenStart, 'dd/MM/yyyy')}, de ${#temporals.format(chosenStart, 'HH:mm')} à ${#temporals.format(chosenEnd, 'HH:mm')}|">24/12/2026, de 10:00 à 11:00</strong></dd>
+            </div>
+        </dl>
+        <input type="hidden" name="roomId" th:value="${room.id}">
+        <div class="field-row">
+            <div class="field">
+                <label for="date">Date</label>
+                <input id="date" name="date" type="date" required th:value="${form.date}"
+                       th:min="${rules.today}" th:max="${rules.lastDay}">
+            </div>
+            <div class="field">
+                <label for="start">Heure de début</label>
+                <input id="start" name="start" type="time" required th:value="${form.start}">
+            </div>
+            <div class="field">
+                <label for="end">Heure de fin</label>
+                <input id="end" name="end" type="time" required th:value="${form.end}">
+            </div>
+        </div>
+        <div class="field">
+            <label for="purpose">Motif de la réservation</label>
+            <textarea id="purpose" name="purpose" rows="3" maxlength="255" required
+                      aria-describedby="purpose-help" th:text="${form.purpose}"></textarea>
+            <p class="help" id="purpose-help">Par exemple : révision en groupe. 255 caractères au maximum.</p>
+        </div>
+        <div class="actions">
+            <button class="button" type="submit"
+                    th:text="${rules.needsApproval ? 'Envoyer la demande' : 'Réserver'}">Réserver</button>
+            <a class="button secondary" th:href="@{/}">Retour au planning</a>
+        </div>
+    </form>
+</section>
+</body>
+</html>

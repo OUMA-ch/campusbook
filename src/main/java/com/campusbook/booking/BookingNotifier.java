@@ -16,7 +16,7 @@ import com.campusbook.user.UserRepository;
 @Component
 public class BookingNotifier {
 
-    private static final DateTimeFormatter DAY_AND_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final NotificationService notificationService;
@@ -28,23 +28,23 @@ public class BookingNotifier {
     }
 
     public void requested(Booking booking) {
-        String message = "New request for " + describe(booking) + " from " + booking.getUser().getName();
+        String message = "Nouvelle demande : " + describe(booking) + ", par " + booking.getUser().getName();
         for (User admin : userRepository.findAllByRoleOrderById(Role.ADMIN)) {
             notificationService.send(admin, booking.getId(), message);
         }
     }
 
     public void approved(Booking booking) {
-        tellOwner(booking, "Your booking was approved: " + describe(booking));
+        tellOwner(booking, "Votre réservation est confirmée : " + describe(booking));
     }
 
     public void rejected(Booking booking) {
-        tellOwner(booking, "Your booking was rejected: " + describe(booking)
-                + ". Reason: " + booking.getRejectionReason());
+        tellOwner(booking, "Votre réservation est refusée : " + describe(booking)
+                + ". Raison : " + booking.getRejectionReason());
     }
 
     public void cancelledByAdmin(Booking booking) {
-        tellOwner(booking, "Your booking was cancelled by an admin: " + describe(booking));
+        tellOwner(booking, "Votre réservation a été annulée par un administrateur : " + describe(booking));
     }
 
     private void tellOwner(Booking booking, String message) {
@@ -53,7 +53,7 @@ public class BookingNotifier {
 
     private static String describe(Booking booking) {
         TimeSlot slot = booking.getSlot();
-        return DAY_AND_TIME.format(slot.start()) + "-" + TIME.format(slot.end())
-                + ", room '" + booking.getRoom().getName() + "'";
+        return DAY.format(slot.start()) + ", " + TIME.format(slot.start()) + "-" + TIME.format(slot.end())
+                + ", salle « " + booking.getRoom().getName() + " »";
     }
 }

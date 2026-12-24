@@ -209,7 +209,7 @@ class SecurityTest {
         for (String email : List.of(email(Role.ADMIN), "unknown@campus.test")) {
             mvc.perform(get("/api/me").with(httpBasic(email, "wrong-password")))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.detail").value("A valid email and password are required"));
+                    .andExpect(jsonPath("$.detail").value("Un email et un mot de passe valides sont obligatoires."));
         }
     }
 

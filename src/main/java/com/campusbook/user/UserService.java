@@ -38,7 +38,7 @@ public class UserService {
     public UserResponse findByEmail(String email) {
         return userRepository.findByEmailIgnoreCase(email)
                 .map(UserResponse::from)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -58,7 +58,7 @@ public class UserService {
     @Transactional
     public UserResponse update(Long id, UserUpdateRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("User " + id + " not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur " + id + " introuvable."));
         String name = validName(request.name());
         Role role = validRole(request.role());
         String newPassword = request.password() == null ? null : validPassword(request.password());
@@ -84,7 +84,7 @@ public class UserService {
     @Transactional
     public void createFirstAdmin(String name, String email, String password) {
         if (adminExists()) {
-            throw new ConflictException("An admin already exists");
+            throw new ConflictException("Un administrateur existe déjà.");
         }
         save(name, email, password, Role.ADMIN);
     }
@@ -94,7 +94,7 @@ public class UserService {
         String email = validEmail(rawEmail);
         String password = validPassword(rawPassword);
         if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException("Email '" + email + "' is already used");
+            throw new ConflictException("L'email « " + email + " » est déjà utilisé.");
         }
         User user = new User(name, email, passwordEncoder.encode(password), role);
         userRepository.save(user);
@@ -105,33 +105,33 @@ public class UserService {
         boolean anotherAdmin = userRepository.findAllByRoleForUpdate(Role.ADMIN).stream()
                 .anyMatch(admin -> !admin.getId().equals(id));
         if (!anotherAdmin) {
-            throw new ConflictException("The last admin cannot lose the ADMIN role");
+            throw new ConflictException("Le dernier administrateur ne peut pas perdre son rôle.");
         }
     }
 
     private static String validName(String rawName) {
         if (rawName == null || rawName.isBlank()) {
-            throw new InvalidRequestException("User name is required");
+            throw new InvalidRequestException("Le nom est obligatoire.");
         }
         String name = rawName.strip();
         if (name.length() > MAX_NAME_LENGTH) {
             throw new InvalidRequestException(
-                    "User name must be at most " + MAX_NAME_LENGTH + " characters");
+                    "Le nom ne doit pas dépasser " + MAX_NAME_LENGTH + " caractères.");
         }
         return name;
     }
 
     private static String validEmail(String rawEmail) {
         if (rawEmail == null || rawEmail.isBlank()) {
-            throw new InvalidRequestException("Email is required");
+            throw new InvalidRequestException("L'email est obligatoire.");
         }
         String email = rawEmail.strip().toLowerCase(Locale.ROOT);
         if (email.length() > MAX_EMAIL_LENGTH) {
             throw new InvalidRequestException(
-                    "Email must be at most " + MAX_EMAIL_LENGTH + " characters");
+                    "L'email ne doit pas dépasser " + MAX_EMAIL_LENGTH + " caractères.");
         }
         if (!EMAIL.matcher(email).matches()) {
-            throw new InvalidRequestException("Email is not valid");
+            throw new InvalidRequestException("L'email n'est pas valide.");
         }
         return email;
     }
@@ -139,15 +139,15 @@ public class UserService {
     /** The messages never repeat the password. It is not trimmed: spaces are part of it. */
     private static String validPassword(String password) {
         if (password == null || password.isBlank()) {
-            throw new InvalidRequestException("Password is required");
+            throw new InvalidRequestException("Le mot de passe est obligatoire.");
         }
         if (password.codePointCount(0, password.length()) < MIN_PASSWORD_LENGTH) {
             throw new InvalidRequestException(
-                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
+                    "Le mot de passe doit avoir au moins " + MIN_PASSWORD_LENGTH + " caractères.");
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new InvalidRequestException(
-                    "Password must be at most " + MAX_PASSWORD_BYTES + " bytes");
+                    "Le mot de passe est trop long (" + MAX_PASSWORD_BYTES + " octets au maximum).");
         }
         return password;
     }
@@ -158,6 +158,6 @@ public class UserService {
                 return role;
             }
         }
-        throw new InvalidRequestException("Role must be ADMIN, PROF or ETUDIANT");
+        throw new InvalidRequestException("Le rôle doit être ADMIN, PROF ou ETUDIANT.");
     }
 }

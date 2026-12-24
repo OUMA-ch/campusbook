@@ -32,19 +32,19 @@ public class EquipmentService {
     public EquipmentResponse create(EquipmentRequest request) {
         String name = validName(request.name());
         if (equipmentRepository.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Equipment '" + name + "' already exists");
+            throw new ConflictException("L'équipement « " + name + " » existe déjà.");
         }
         return EquipmentResponse.from(equipmentRepository.save(new Equipment(name)));
     }
 
     private static String validName(String rawName) {
         if (rawName == null || rawName.isBlank()) {
-            throw new InvalidRequestException("Equipment name is required");
+            throw new InvalidRequestException("Le nom de l'équipement est obligatoire.");
         }
         String name = rawName.strip();
         if (name.length() > MAX_NAME_LENGTH) {
             throw new InvalidRequestException(
-                    "Equipment name must be at most " + MAX_NAME_LENGTH + " characters");
+                    "Le nom de l'équipement ne doit pas dépasser " + MAX_NAME_LENGTH + " caractères.");
         }
         return name;
     }

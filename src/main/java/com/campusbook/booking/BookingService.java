@@ -57,17 +57,17 @@ public class BookingService {
     @Transactional
     public BookingResponse create(String email, BookingRequest request) {
         if (request.roomId() == null) {
-            throw new InvalidRequestException("Room id is required");
+            throw new InvalidRequestException("La salle est obligatoire.");
         }
-        String purpose = validText("Purpose", request.purpose());
+        String purpose = validText("Le motif", request.purpose());
         TimeSlot slot = slotValidator.validSlot(request.startTime(), request.endTime());
 
         User user = userRepository.findByEmailForUpdate(email)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
         slotValidator.checkAdvanceLimit(user.getRole(), slot);
         Room room = roomRepository.findByIdForUpdate(request.roomId())
                 .filter(Room::isActive)
-                .orElseThrow(() -> new NotFoundException("Room " + request.roomId() + " not found"));
+                .orElseThrow(() -> new NotFoundException("Salle " + request.roomId() + " introuvable."));
 
         checkRoomIsFree(room, slot);
         if (user.getRole() == Role.ETUDIANT) {
@@ -97,7 +97,7 @@ public class BookingService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public BookingResponse reject(String adminEmail, Long id, RejectionRequest request) {
-        String reason = validText("Reason", request.reason());
+        String reason = validText("La raison du refus", request.reason());
         User admin = findUser(adminEmail);
         Booking booking = lockBooking(id);
         booking.reject(admin, reason);
@@ -113,7 +113,7 @@ public class BookingService {
         boolean owner = booking.getUser().getId().equals(actor.getId());
         boolean admin = actor.getRole() == Role.ADMIN;
         if (!owner && !admin) {
-            throw new AccessDeniedException("Only the owner or an admin can cancel a booking");
+            throw new AccessDeniedException("Seul le propriétaire ou un administrateur peut annuler une réservation.");
         }
         booking.cancel(admin, LocalDateTime.now(clock));
         if (!owner) {
@@ -129,6 +129,29 @@ public class BookingService {
                 BookingResponse::from);
     }
 
+    /** The bookings of the user, each with the answer to "may I still cancel it?". */
+    @Transactional(readOnly = true)
+    public PageResponse<MyBooking> findMineWithRights(String email, PageQuery page) {
+        User user = findUser(email);
+        return PageResponse.from(bookingRepository.findByUserId(user.getId(), page.newestFirst()),
+                booking -> withRights(booking, user));
+    }
+
+    /** The booking of someone else is "not found", like one that does not exist. */
+    @Transactional(readOnly = true)
+    public MyBooking findMineById(String email, Long id) {
+        User user = findUser(email);
+        return bookingRepository.findByIdAndUserId(id, user.getId())
+                .map(booking -> withRights(booking, user))
+                .orElseThrow(() -> bookingNotFound(id));
+    }
+
+    /** What the user must know before booking. */
+    @Transactional(readOnly = true)
+    public BookingRules rulesFor(String email) {
+        return slotValidator.rulesFor(findUser(email).getRole());
+    }
+
     /** @param status null for all the statuses */
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
@@ -141,7 +164,16 @@ public class BookingService {
 
     private User findUser(String email) {
         return userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
+    }
+
+    private MyBooking withRights(Booking booking, User owner) {
+        return new MyBooking(BookingResponse.from(booking),
+                booking.isCancellable(owner.getRole() == Role.ADMIN, LocalDateTime.now(clock)));
+    }
+
+    private static NotFoundException bookingNotFound(Long id) {
+        return new NotFoundException("Réservation " + id + " introuvable.");
     }
 
     /**
@@ -151,11 +183,11 @@ public class BookingService {
      */
     private Booking lockBooking(Long id) {
         BookingStatus before = bookingRepository.findStatusById(id)
-                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
+                .orElseThrow(() -> bookingNotFound(id));
         Booking booking = bookingRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
+                .orElseThrow(() -> bookingNotFound(id));
         if (booking.getStatus() != before) {
-            throw new ConflictException("Booking " + id + " was changed at the same moment by someone else");
+            throw new ConflictException("Cette réservation vient d'être modifiée par quelqu'un d'autre.");
         }
         return booking;
     }
@@ -165,7 +197,7 @@ public class BookingService {
                         slot.startOfDay(), slot.startOfNextDay()).stream()
                 .anyMatch(existing -> existing.getSlot().overlaps(slot));
         if (busy) {
-            throw new ConflictException("Room '" + room.getName() + "' is already booked during this slot");
+            throw new ConflictException("La salle « " + room.getName() + " » est déjà réservée sur ce créneau.");
         }
     }
 
@@ -176,18 +208,18 @@ public class BookingService {
                 .map(booking -> booking.getSlot().duration())
                 .reduce(slot.duration(), Duration::plus);
         if (total.compareTo(properties.studentMaxPerDay()) > 0) {
-            throw new ConflictException("A student can book at most "
-                    + properties.studentMaxPerDay().toMinutes() + " minutes per day");
+            throw new ConflictException("Un étudiant peut réserver au maximum "
+                    + FrenchText.duration(properties.studentMaxPerDay()) + " par jour.");
         }
     }
 
     private static String validText(String label, String rawText) {
         if (rawText == null || rawText.isBlank()) {
-            throw new InvalidRequestException(label + " is required");
+            throw new InvalidRequestException(label + " est obligatoire.");
         }
         String text = rawText.strip();
         if (text.codePointCount(0, text.length()) > MAX_TEXT_LENGTH) {
-            throw new InvalidRequestException(label + " must be at most " + MAX_TEXT_LENGTH + " characters");
+            throw new InvalidRequestException(label + " ne doit pas dépasser " + MAX_TEXT_LENGTH + " caractères.");
         }
         return text;
     }

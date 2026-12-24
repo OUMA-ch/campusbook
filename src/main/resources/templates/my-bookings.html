@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Mes réservations', 'bookings', ~{::section})}">
+<body>
+<section>
+    <h1>Mes réservations</h1>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <div class="card empty" th:if="${bookings.totalElements == 0}">
+        <h2>Aucune réservation</h2>
+        <p>Vous n'avez encore rien réservé.</p>
+        <a class="button" th:href="@{/salles}">Chercher une salle</a>
+    </div>
+    <div class="card empty" th:if="${bookings.totalElements > 0 and #lists.isEmpty(bookings.content)}">
+        <p>Cette page est vide.</p>
+        <a class="button secondary" th:href="@{/mes-reservations}">Revenir à la première page</a>
+    </div>
+
+    <ul class="results">
+        <li class="card result" th:each="mine : ${bookings.content}" th:with="booking=${mine.booking}">
+            <div>
+                <h2 class="item-title"><span th:text="${booking.room.name}">Salle A101</span>
+                    <span th:replace="~{fragments :: status(${booking.status})}">Confirmée</span></h2>
+                <p th:text="|${#temporals.format(booking.startTime, 'dd/MM/yyyy')}, de ${#temporals.format(booking.startTime, 'HH:mm')} à ${#temporals.format(booking.endTime, 'HH:mm')}|">24/12/2026, de 10:00 à 12:00</p>
+                <p class="muted wrap" th:text="'Motif : ' + ${booking.purpose}">Motif : révision</p>
+                <p class="reason wrap" th:if="${booking.rejectionReason}"
+                   th:text="'Raison du refus : ' + ${booking.rejectionReason}">Raison du refus : travaux</p>
+            </div>
+            <a class="button danger" th:if="${mine.cancellable}"
+               th:href="@{/mes-reservations/{id}/annuler(id=${booking.id})}"
+               th:attr="aria-label=|Annuler la réservation de ${booking.room.name} le ${#temporals.format(booking.startTime, 'dd/MM/yyyy')}|">Annuler</a>
+        </li>
+    </ul>
+    <nav th:replace="~{fragments :: pagination(${bookings}, '/mes-reservations')}"></nav>
+</section>
+</body>
+</html>
