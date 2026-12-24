@@ -7,6 +7,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ public class RoomService {
         this.equipmentRepository = equipmentRepository;
     }
 
+    @PreAuthorize("!#includeInactive or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public List<RoomResponse> findAll(boolean includeInactive) {
         List<Room> rooms = includeInactive
@@ -37,11 +40,14 @@ public class RoomService {
         return rooms.stream().map(RoomResponse::from).toList();
     }
 
+    /** Only an admin may see an inactive room. */
+    @PostAuthorize("returnObject.active() or hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public RoomResponse findById(Long id) {
         return RoomResponse.from(getRoom(id));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public RoomResponse create(RoomRequest request) {
         String name = validName(request.name());
@@ -54,6 +60,7 @@ public class RoomService {
         return RoomResponse.from(room);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public RoomResponse update(Long id, RoomUpdateRequest request) {
         Room room = getRoom(id);

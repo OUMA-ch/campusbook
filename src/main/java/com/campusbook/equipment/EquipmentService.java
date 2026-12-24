@@ -2,6 +2,7 @@ package com.campusbook.equipment;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ public class EquipmentService {
                 .toList();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public EquipmentResponse create(EquipmentRequest request) {
         String name = validName(request.name());

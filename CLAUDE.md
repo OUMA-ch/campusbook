@@ -43,9 +43,22 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Éviter le N+1 (`@EntityGraph` / fetch join pour charger les relations).
 - Erreurs : exceptions de `com.campusbook.error` traduites en `ProblemDetail` par `GlobalExceptionHandler`.
 
+## Sécurité (étape 2)
+- Deux configurations dans `SecurityConfig` :
+  - `/api/**` : HTTP Basic, sans session, CSRF désactivé seulement ici. 401 et 403 en `ProblemDetail`, jamais de redirection.
+  - Le reste : login par formulaire (page par défaut jusqu'à l'étape 5), session, CSRF activé. Seul `/actuator/health` est public.
+- Les droits sont vérifiés deux fois : par URL dans `SecurityConfig` (refus avant de lire le corps) et par `@PreAuthorize` / `@PostAuthorize` sur les Services (partagés avec les futures pages). Une nouvelle action réservée à un rôle doit avoir les deux.
+- Une salle inactive (`includeInactive=true` ou `GET /api/rooms/{id}`) : ADMIN seulement, sinon 403.
+- L'email sert d'identifiant. Il est enregistré en minuscules et ne change pas avec PUT.
+- Mot de passe : BCrypt, 8 caractères au minimum, 72 octets au maximum. Jamais de mot de passe ni de hash dans une réponse, un log ou Git (`toString()` masqué dans les requêtes).
+- Le dernier ADMIN ne peut pas perdre son rôle (409) ; les lignes ADMIN sont verrouillées pendant la vérification.
+- Premier admin : créé au démarrage par `FirstAdminInitializer` avec `APP_ADMIN_NAME`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`, seulement si aucun ADMIN n'existe. Variables absentes ou invalides : avertissement dans le log, l'app démarre quand même.
+- Index uniques sur `lower(name)` et `lower(email)` (V3) : deux doublons simultanés donnent 409.
+- `SecurityTest` remplace les repositories par des mocks : il ne touche pas aux comptes de la base.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
-2. Login et rôles
+2. Login et rôles — **fait**
 3. Réservation, recherche et limites
 4. Validation, historique, notifications
 5. Interface web et planning du jour
