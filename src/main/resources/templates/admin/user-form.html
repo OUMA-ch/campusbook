@@ -27,7 +27,7 @@
                 <option th:each="role : ${roles}" th:value="${role.name()}" th:text="${role.label}"
                         th:selected="${role.name() == form.role}">Étudiant</option>
             </select>
-            <p class="help" id="role-help" th:if="${account != null}">Si cette personne est déjà connectée, ses accès changent à sa prochaine connexion.</p>
+            <p class="help" id="role-help" th:if="${account != null}">Si cette personne est déjà connectée, ses accès changent tout de suite.</p>
         </div>
         <div class="field" th:if="${account == null}">
             <label for="password">Mot de passe</label>

@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -18,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -27,6 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.campusbook.IntegrationTest;
 import com.campusbook.error.ConflictException;
 import com.campusbook.notification.NotificationRepository;
 import com.campusbook.notification.NotificationService;
@@ -40,8 +42,8 @@ import com.campusbook.user.UserRepository;
  * Real transactions in the real database, so a rollback of the test is impossible here: the rows
  * are saved, then deleted by id after each test.
  */
-@SpringBootTest
-class BookingTransactionTest {
+@IntegrationTest
+class BookingTransactionIT {
 
     @Autowired
     private BookingService bookingService;
@@ -67,6 +69,11 @@ class BookingTransactionTest {
     @MockitoSpyBean
     private NotificationRepository notificationRepository;
 
+    /** Free, and inside the 14 days of the student. The real clock is used here. */
+    private static final LocalDateTime TOMORROW =
+            LocalDate.now(ZoneId.of("Africa/Casablanca")).plusDays(1).atTime(10, 0);
+
+    private Room otherRoom;
     private User student;
     private User admin;
     private Room room;
@@ -85,12 +92,13 @@ class BookingTransactionTest {
 
     @AfterEach
     void deleteOnlyMyRows() {
-        if (booking != null) {
-            jdbc.update("delete from notifications where booking_id = ?", booking.getId());
-            jdbc.update("delete from bookings where id = ?", booking.getId());
-        }
-        if (room != null) {
-            jdbc.update("delete from rooms where id = ?", room.getId());
+        for (Room used : new Room[] {room, otherRoom}) {
+            if (used != null) {
+                jdbc.update("delete from notifications where booking_id in (select id from bookings where room_id = ?)",
+                        used.getId());
+                jdbc.update("delete from bookings where room_id = ?", used.getId());
+                jdbc.update("delete from rooms where id = ?", used.getId());
+            }
         }
         for (User user : new User[] {student, admin}) {
             if (user != null) {
@@ -146,6 +154,42 @@ class BookingTransactionTest {
                 .hasCauseInstanceOf(ConflictException.class);
         assertThat(status()).isEqualTo(finalStatus);
         assertThat(notifications()).isEqualTo(notifications);
+    }
+
+    /** Two people, one room: the second one waits for the room, then finds it taken. */
+    @Test
+    void onlyOneOfTwoSimultaneousBookingsOfARoomPasses() {
+        assertSecondBookingIsRefused(admin, room, student, room, "La salle est réservée de 10:00 à 12:00.");
+    }
+
+    /** One student, two rooms: without the lock on the user, both would pass and give 4 hours. */
+    @Test
+    void twoSimultaneousBookingsOfAStudentRespectTheDailyLimit() {
+        otherRoom = roomRepository.save(new Room("TEST tx other " + UUID.randomUUID(), 10, Set.of()));
+        assertSecondBookingIsRefused(student, room, student, otherRoom, "Limite de 2 h par jour dépassée");
+    }
+
+    private void assertSecondBookingIsRefused(User firstUser, Room firstRoom, User secondUser, Room secondRoom,
+                                              String message) {
+        CompletableFuture<Void> waiting = transaction.execute(tx -> {
+            book(firstUser, firstRoom);
+            bookingRepository.flush();
+            CompletableFuture<Void> other = CompletableFuture.runAsync(() -> book(secondUser, secondRoom));
+            waitUntilBlockedByMe(other);
+            return other;
+        });
+
+        assertThatThrownBy(() -> waiting.orTimeout(10, TimeUnit.SECONDS).join())
+                .isInstanceOf(CompletionException.class)
+                .hasCauseInstanceOf(ConflictException.class)
+                .hasMessageContaining(message);
+        assertThat(jdbc.queryForObject("select count(*) from bookings where start_time = ?", Integer.class, TOMORROW))
+                .isEqualTo(1);
+    }
+
+    private void book(User user, Room bookedRoom) {
+        bookingService.create(user.getEmail(),
+                new BookingRequest(bookedRoom.getId(), TOMORROW, TOMORROW.plusHours(2), "TEST"));
     }
 
     private void waitUntilBlockedByMe(CompletableFuture<Void> other) {

@@ -1,7 +1,5 @@
 package com.campusbook.security;
 
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -19,12 +17,9 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email) {
+    public AccountDetails loadUserByUsername(String email) {
         return userRepository.findByEmailIgnoreCase(email)
-                .map(user -> User.withUsername(user.getEmail())
-                        .password(user.getPasswordHash())
-                        .roles(user.getRole().name())
-                        .build())
+                .map(AccountDetails::new)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 }

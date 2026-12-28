@@ -5,17 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.campusbook.FixedClock;
+import com.campusbook.IntegrationTest;
 import com.campusbook.booking.PlanningResponse.Cell;
 import com.campusbook.error.ConflictException;
 import com.campusbook.room.Room;
@@ -28,9 +28,9 @@ import com.campusbook.user.UserRepository;
  * The planning, the search and the booking use three different queries: they must give the same
  * answer. Real database, rolled back after the test.
  */
-@SpringBootTest
+@IntegrationTest
 @Transactional
-class SlotAgreementTest {
+class SlotAgreementIT {
 
     private static final String EMAIL = "test-agreement@campus.test";
     private static final LocalDateTime ONE_PM = LocalDateTime.of(2030, 3, 5, 13, 0);
@@ -53,13 +53,9 @@ class SlotAgreementTest {
     @Autowired
     private UserRepository userRepository;
 
-    @TestBean
+    /** The day before the bookings. */
+    @TestBean(methodName = FixedClock.MARCH_4_2030_AT_9)
     private Clock clock;
-
-    static Clock clock() {
-        ZoneId zone = ZoneId.of("Africa/Casablanca");
-        return Clock.fixed(LocalDateTime.of(2030, 3, 4, 9, 0).atZone(zone).toInstant(), zone);
-    }
 
     private Room room;
 

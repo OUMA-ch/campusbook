@@ -38,8 +38,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
@@ -53,6 +51,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.campusbook.IntegrationTest;
 import com.campusbook.booking.Booking;
 import com.campusbook.booking.BookingRepository;
 import com.campusbook.booking.BookingStatus;
@@ -64,6 +63,7 @@ import com.campusbook.notification.Notification;
 import com.campusbook.notification.NotificationRepository;
 import com.campusbook.room.Room;
 import com.campusbook.room.RoomRepository;
+import com.campusbook.security.AccountDetails;
 import com.campusbook.user.Role;
 import com.campusbook.user.User;
 import com.campusbook.user.UserRepository;
@@ -71,12 +71,11 @@ import com.campusbook.user.UserRepository;
 import jakarta.servlet.RequestDispatcher;
 
 /**
- * Real filters, pages and services; only the repositories are mocks, like in SecurityTest.
+ * Real filters, pages and services; only the repositories are mocks, like in SecurityIT.
  * On the campus it is always 2030-03-04 09:00.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class WebPagesTest {
+@IntegrationTest
+class WebPagesIT {
 
     private static final String PASSWORD = "password-1";
     private static final String HASH = new BCryptPasswordEncoder(4).encode(PASSWORD);
@@ -518,8 +517,9 @@ class WebPagesTest {
                 .param("start", start).param("end", end).param("purpose", purpose);
     }
 
-    private static RequestPostProcessor as(Role role) {
-        return user(email(role)).roles(role.name());
+    /** Logged in like with the real form: SessionAccountFilter refuses any other kind of account. */
+    private RequestPostProcessor as(Role role) {
+        return user(new AccountDetails(userRepository.findByEmailIgnoreCase(email(role)).orElseThrow()));
     }
 
     private static String email(Role role) {

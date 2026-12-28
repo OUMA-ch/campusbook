@@ -12,11 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.campusbook.IntegrationTest;
 import com.campusbook.equipment.Equipment;
 import com.campusbook.equipment.EquipmentRepository;
 import com.campusbook.page.PageQuery;
@@ -29,9 +29,9 @@ import com.campusbook.user.UserRepository;
 import jakarta.persistence.EntityManager;
 
 /** Checks the queries and the constraint in the real database. Each test is rolled back. */
-@SpringBootTest
+@IntegrationTest
 @Transactional
-class BookingRepositoryTest {
+class BookingRepositoryIT {
 
     private static final LocalDateTime TEN = LocalDateTime.of(2030, 3, 5, 10, 0);
     private static final LocalDateTime NOON = TEN.plusHours(2);

@@ -55,7 +55,7 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Le dernier ADMIN ne peut pas perdre son rôle (409) ; les lignes ADMIN sont verrouillées pendant la vérification.
 - Premier admin : créé au démarrage par `FirstAdminInitializer` avec `APP_ADMIN_NAME`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`, seulement si aucun ADMIN n'existe. Variables absentes ou invalides : avertissement dans le log, l'app démarre quand même.
 - Index uniques sur `lower(name)` et `lower(email)` (V3) : deux doublons simultanés donnent 409.
-- `SecurityTest` remplace les repositories par des mocks : il ne touche pas aux comptes de la base.
+- `SecurityIT` remplace les repositories par des mocks : il ne touche pas aux comptes de la base.
 
 ## Réservation et recherche (étape 3)
 - Package `booking` : il dépend de `room` et `user`, jamais l'inverse. La recherche `GET /api/rooms/available` est donc aussi dans `booking` (`AvailabilityController`, `AvailabilityService`).
@@ -68,7 +68,7 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Chevauchement vérifié dans le Service (`TimeSlot.overlaps`) et par la contrainte `bookings_no_overlap` (dernière protection, traduite en 409). `BookingStatus.BLOCKING` doit rester identique à la liste de la contrainte.
 - Un équipement inconnu dans la recherche donne une liste vide, pas une erreur.
 - Aucune migration n'a été nécessaire : V2 contient déjà les colonnes et la contrainte.
-- `BookingRepositoryTest` utilise la vraie base, avec rollback après chaque test.
+- `BookingRepositoryIT` utilise un vrai PostgreSQL, avec rollback après chaque test.
 
 ## Validation, historique et notifications (étape 4)
 - Toutes les transitions sont dans l'entité `Booking` (`approve`, `reject`, `cancel`). Il n'y a pas de setter pour le statut : ne pas en ajouter.
@@ -82,7 +82,7 @@ Projet DevOps : application de réservation de salles pour un campus.
 - `Notification` coupe le message à 255 caractères avec `…`. La date et la salle sont au début ; la raison complète reste dans `rejectionReason`.
 - La notification d'un autre utilisateur donne 404, pas 403.
 - Aucune migration n'a été nécessaire : V2 contient déjà `decided_by`, `rejection_reason` et `notifications`.
-- `BookingTransactionTest` fait de vrais commits dans la base, puis supprime ses lignes `TEST` par id. Ne pas lancer les classes de test en parallèle : elles partagent la même base.
+- `BookingTransactionIT` et `BookingJourneyIT` font de vrais commits, puis suppriment leurs lignes `TEST`. Ne pas lancer les classes `...IT` en parallèle : elles partagent le même conteneur.
 
 ## Pages web des utilisateurs (étape 5, partie A)
 - Package `web` : les contrôleurs de pages (`@Controller`). Ils appellent seulement les Services, jamais les Repository. Les formulaires restent en texte (`FormValues` les lit), pour réafficher une valeur fausse.
@@ -109,7 +109,11 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Mots de passe : jamais dans un formulaire réaffiché ni dans le modèle (`UserForm` n'en contient pas). `changePassword` est séparé de `update`.
 - Historique : `BookingFilter` ; les filtres sont dans l'adresse et la pagination les garde. Pas de `JpaSpecificationExecutor` : il rend `repository.delete(any())` ambigu dans les tests.
 - `MenuAdvice` donne le nom, le rôle et les compteurs à l'en-tête, aussi sur les pages d'erreur. Si la base ne répond pas, l'en-tête affiche moins de choses, mais la page d'erreur marche.
-- Limite connue : une session déjà ouverte garde son ancien rôle et reste valable après un changement de mot de passe, jusqu'à la déconnexion ou l'expiration.
+- Sessions ouvertes : `SessionAccountFilter` relit le compte dans la base à chaque requête d'une page (pas pour les fichiers publics). Nouveau rôle : il s'applique tout de suite. Nouveau mot de passe ou compte introuvable : la session est fermée, retour à `/login`.
+  - La session garde une empreinte SHA-256 du hash (`AccountDetails`), jamais le hash. Tout autre type de compte est refusé : dans les tests, utiliser `user(new AccountDetails(...))`.
+  - Marche avec plusieurs instances, car la base est partagée. Mais les sessions restent dans la mémoire de chaque instance : il faudra des « sticky sessions » à l'étape 7.
+  - Le filtre n'est pas un bean (Spring Boot le lancerait aussi hors de la sécurité) et ne tourne pas pour `/error`, qui doit marcher sans la base.
+  - Un admin qui change son propre mot de passe doit aussi se reconnecter.
 - Tests en vrai sans toucher à la base `campusbook` : créer une base temporaire et la donner avec `DB_URL`, puis supprimer seulement cette base.
 - Aucune migration ni dépendance n'a été nécessaire.
 
@@ -117,9 +121,19 @@ Projet DevOps : application de réservation de salles pour un campus.
 1. Limite de l'étudiant : le message dit combien d'heures sont déjà réservées ce jour-là et combien il en reste. Si la durée demandée dépasse à elle seule la limite, ce message passe avant celui du conflit.
 2. L'en-tête affiche le nom et le rôle de la personne connectée, sur ordinateur et sur téléphone.
 3. Salle prise : le message donne les heures en conflit (`La salle est réservée de 14:00 à 16:00.`), jamais le nom ni le motif de l'autre personne.
-4. Un test vérifie que le planning, la recherche et la réservation donnent la même réponse (libre à 13h, réservée à 14h) : `SlotAgreementTest`.
+4. Un test vérifie que le planning, la recherche et la réservation donnent la même réponse (libre à 13h, réservée à 14h) : `SlotAgreementIT`.
 
 Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'API et dans les pages.
+
+## Tests, couverture et Swagger (étape 6)
+- `...Test` : test unitaire (Mockito, sans Spring, sans base ni Docker), lancé par `.\mvnw.cmd test`. `...IT` : test d'intégration avec `@IntegrationTest`, lancé seulement par `.\mvnw.cmd verify`. Docker doit tourner, mais pas la base de `compose.yaml`.
+- `PostgresTestConfig` : un seul conteneur `postgres:17-alpine` pour toute la suite (données en mémoire), Flyway y applique les vraies migrations. Garder la même image que `compose.yaml`.
+- `src/test/resources/config/application.properties` met une adresse de base impossible : un test qui oublie `@IntegrationTest` échoue au lieu de toucher à `campusbook`.
+- Chaque configuration Spring différente (`@MockitoBean`, `@TestBean`...) démarre un nouveau contexte, lent. Pour l'heure fixe, réutiliser `FixedClock`.
+- `BookingJourneyIT` : parcours complet par l'API, sans mock. Les actions simultanées sont dans `BookingTransactionIT`, tous les droits par adresse dans `SecurityIT`.
+- JaCoCo : unitaires et intégration réunis, 70 % des lignes au minimum (`coverage.minimum` dans `pom.xml`), sinon `verify` échoue. Aucune classe exclue. Rapport : `target/site/jacoco/index.html`.
+- Swagger : `/swagger-ui.html`, avec login. Il décrit seulement `/api/**`. Le bouton « Authorize » (HTTP Basic) est nécessaire, car l'API ignore la session. La CSP stricte bloque quelques icônes de Swagger : c'est voulu, ne pas l'affaiblir pour ça.
+- Dépendances ajoutées : `springdoc-openapi-starter-webmvc-ui`, `testcontainers-postgresql` (test) et le plugin JaCoCo. Aucune migration n'a été nécessaire.
 
 ## Collection Postman
 - `postman/` : collection (v2.1) et environnement. Mode d'emploi dans `README.md`. Un endpoint `/api` ajouté ou modifié doit l'être aussi dans la collection.
@@ -137,7 +151,7 @@ Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'A
 5. Interface web et planning du jour — **fait**
    - Partie A, pages des utilisateurs et mode démo — **fait**
    - Partie B, pages de l'admin et quatre améliorations — **fait**
-6. Tests d'intégration et couverture 70 %
+6. Tests d'intégration et couverture 70 % — **fait**
 7. Docker, CI/CD, Terraform, AWS
 8. Ansible
 
@@ -146,7 +160,8 @@ Avancer une étape à la fois, et attendre l'accord avant de commencer la suivan
 ## Commandes utiles
 ```powershell
 docker compose up -d --wait
-.\mvnw.cmd test
+.\mvnw.cmd test     # tests unitaires
+.\mvnw.cmd verify   # tous les tests et la couverture (Docker obligatoire)
 $env:SERVER_PORT = "8081"; .\mvnw.cmd spring-boot:run
 # Mode démo : ajouter $env:SPRING_PROFILES_ACTIVE = "demo" et $env:APP_DEMO_PASSWORD
 ```

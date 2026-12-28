@@ -22,7 +22,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,6 +31,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.campusbook.IntegrationTest;
 import com.campusbook.booking.Booking;
 import com.campusbook.booking.BookingRepository;
 import com.campusbook.booking.BookingService;
@@ -49,10 +49,10 @@ import com.campusbook.user.UserRepository;
 import com.campusbook.user.UserService;
 
 /** Real services with their rules; the repositories are small fakes, so the database is not touched. */
-@SpringBootTest
+@IntegrationTest
 @ActiveProfiles("demo")
 @ExtendWith(OutputCaptureExtension.class)
-class DemoDataInitializerTest {
+class DemoDataInitializerIT {
 
     private static final String PASSWORD = "s3cret-${value}";
     private static final Set<String> DEMO_EMAILS = Set.of("admin@demo.campusbook.test",

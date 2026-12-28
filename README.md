@@ -2,6 +2,19 @@
 
 Application de réservation de salles pour un campus.
 
+## Tests
+
+```powershell
+.\mvnw.cmd test     # tests unitaires : rapides, sans base ni Docker
+.\mvnw.cmd verify   # tous les tests, puis 70 % de couverture au minimum
+```
+
+`verify` a besoin de Docker : il crée une base PostgreSQL temporaire et ne touche jamais à la base `campusbook`. Le rapport de couverture est dans `target/site/jacoco/index.html`.
+
+## Tester l'API avec Swagger
+
+Ouvrir `http://localhost:8081/swagger-ui.html` et se connecter, puis cliquer sur **Authorize** et entrer le même email et le même mot de passe.
+
 ## Tester l'API avec Postman
 
 La collection couvre tous les endpoints `/api`. Elle utilise les comptes de démo.

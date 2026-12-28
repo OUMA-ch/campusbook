@@ -34,8 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -50,6 +48,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.campusbook.IntegrationTest;
 import com.campusbook.booking.Booking;
 import com.campusbook.booking.BookingRepository;
 import com.campusbook.booking.BookingStatus;
@@ -68,9 +67,8 @@ import com.campusbook.user.UserRepository;
  * Real filters, controllers and services. Only the repositories are mocks, so these tests
  * neither read nor write the accounts of the database.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-class SecurityTest {
+@IntegrationTest
+class SecurityIT {
 
     private static final String PASSWORD = "password-1";
     private static final String HASH = new BCryptPasswordEncoder(4).encode(PASSWORD);

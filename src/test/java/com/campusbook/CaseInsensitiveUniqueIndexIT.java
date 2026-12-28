@@ -6,7 +6,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +18,9 @@ import com.campusbook.user.User;
 import com.campusbook.user.UserRepository;
 
 /** Checks the indexes of V3 in the real database. Each test is rolled back: nothing is kept. */
-@SpringBootTest
+@IntegrationTest
 @Transactional
-class CaseInsensitiveUniqueIndexTest {
+class CaseInsensitiveUniqueIndexIT {
 
     @Autowired
     private EquipmentRepository equipmentRepository;
