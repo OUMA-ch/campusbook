@@ -19,8 +19,9 @@ public record PlanningResponse(LocalDate date, List<Integer> hours, List<RoomRow
     /**
      * @param bookings empty when the room is free during the whole hour
      * @param bookable free, and the date rules allow this user to book this hour
+     * @param past     the hour has already started, so nobody can book it any more
      */
-    public record Cell(int hour, boolean bookable, List<BusySlot> bookings) {
+    public record Cell(int hour, boolean bookable, boolean past, List<BusySlot> bookings) {
     }
 
     /** @param mine the booking belongs to the user who asks */

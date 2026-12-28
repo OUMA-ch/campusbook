@@ -74,7 +74,9 @@ class PlanningServiceTest {
         assertThat(planning.hours()).hasSize(12).startsWith(8).endsWith(19);
         // 9:00 has already started at 9:30.
         assertThat(cell(planning, 9).bookable()).isFalse();
+        assertThat(cell(planning, 9).past()).isTrue();
         assertThat(cell(planning, 10).bookable()).isTrue();
+        assertThat(cell(planning, 10).past()).isFalse();
     }
 
     @ParameterizedTest(name = "{0}-{1}: columns {2} to {3}")
@@ -120,7 +122,8 @@ class PlanningServiceTest {
     @Test
     void studentCannotClickAfterTheLastAllowedDay() {
         assertThat(cell(service.findByDate("student", LocalDate.of(2030, 3, 18)), 10).bookable()).isTrue();
-        assertThat(cell(service.findByDate("student", LocalDate.of(2030, 3, 19)), 10).bookable()).isFalse();
+        assertThat(cell(service.findByDate("student", LocalDate.of(2030, 3, 19)), 10))
+                .matches(cell -> !cell.bookable() && !cell.past());
         assertThat(cell(service.findByDate("prof", LocalDate.of(2030, 3, 19)), 10).bookable()).isTrue();
     }
 

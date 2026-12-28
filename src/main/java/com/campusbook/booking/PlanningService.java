@@ -64,12 +64,15 @@ public class PlanningService {
                 .filter(hour -> slotValidator.isBookable(user.getRole(),
                         midnight.plusHours(hour), midnight.plusHours(hour + 1)))
                 .collect(Collectors.toSet());
+        Set<Integer> pastHours = hours.stream()
+                .filter(hour -> slotValidator.isPast(midnight.plusHours(hour)))
+                .collect(Collectors.toSet());
         Map<Long, List<Booking>> byRoom = bookings.stream()
                 .collect(Collectors.groupingBy(booking -> booking.getRoom().getId()));
 
         List<RoomRow> rows = rooms.stream()
                 .map(room -> new RoomRow(room.getId(), room.getName(), room.getCapacity(),
-                        cells(midnight, hours, bookableHours,
+                        cells(midnight, hours, bookableHours, pastHours,
                                 byRoom.getOrDefault(room.getId(), List.of()), user)))
                 .toList();
         return new PlanningResponse(date, hours, rows);
@@ -100,7 +103,7 @@ public class PlanningService {
     }
 
     private static List<Cell> cells(LocalDateTime midnight, List<Integer> hours, Set<Integer> bookableHours,
-                                    List<Booking> bookings, User user) {
+                                    Set<Integer> pastHours, List<Booking> bookings, User user) {
         return hours.stream().map(hour -> {
             TimeSlot cell = new TimeSlot(midnight.plusHours(hour), midnight.plusHours(hour + 1));
             List<BusySlot> busy = bookings.stream()
@@ -108,7 +111,7 @@ public class PlanningService {
                     .map(booking -> new BusySlot(booking.getSlot().start(), booking.getSlot().end(),
                             booking.getStatus(), booking.getUser().getId().equals(user.getId())))
                     .toList();
-            return new Cell(hour, busy.isEmpty() && bookableHours.contains(hour), busy);
+            return new Cell(hour, busy.isEmpty() && bookableHours.contains(hour), pastHours.contains(hour), busy);
         }).toList();
     }
 }

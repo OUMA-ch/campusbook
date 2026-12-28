@@ -30,7 +30,7 @@
     <th:block th:unless="${#lists.isEmpty(planning.rooms)}">
         <ul class="legend" aria-label="Légende">
             <li><span class="swatch free"></span>Libre : cliquez pour réserver</li>
-            <li><span class="swatch closed"></span>Libre, mais non réservable (heure passée ou date trop lointaine)</li>
+            <li><span class="swatch closed"></span>Non réservable : heure passée ou date trop lointaine</li>
             <li><span class="swatch confirmee"></span>Réservé</li>
             <li><span class="swatch en_attente"></span>En attente</li>
             <li><span class="swatch mine"></span>Ma réservation</li>
@@ -55,7 +55,8 @@
                         <a class="slot free" th:if="${cell.bookable}"
                            th:href="@{/reserver(roomId=${room.id},date=${planning.date},start=${start},end=${end})}"
                            th:attr="aria-label=|Libre : réserver ${room.name} de ${start} à ${end}|">Libre</a>
-                        <span class="slot closed" th:if="${!cell.bookable and #lists.isEmpty(cell.bookings)}">Libre</span>
+                        <span class="slot closed" th:if="${!cell.bookable and #lists.isEmpty(cell.bookings)}"
+                              th:text="${cell.past ? 'Passé' : 'Libre'}">Libre</span>
                         <span class="slot" th:each="busy : ${cell.bookings}"
                               th:classappend="${#strings.toLowerCase(busy.status.name())} + (${busy.mine} ? ' mine' : '')">
                             <strong th:if="${busy.mine}">Ma réservation</strong>

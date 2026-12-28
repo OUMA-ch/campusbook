@@ -31,10 +31,15 @@ public class TimeSlotValidator {
         if (!start.toLocalDate().equals(end.toLocalDate())) {
             throw new InvalidRequestException("Le début et la fin doivent être le même jour.");
         }
-        if (start.isBefore(LocalDateTime.now(clock))) {
+        if (isPast(start)) {
             throw new InvalidRequestException("Le début ne doit pas être dans le passé.");
         }
         return new TimeSlot(start, end);
+    }
+
+    /** A slot that has already started cannot be booked any more. */
+    public boolean isPast(LocalDateTime start) {
+        return start.isBefore(LocalDateTime.now(clock));
     }
 
     /** Would this slot respect the date rules? Used to show what can be clicked in the planning. */

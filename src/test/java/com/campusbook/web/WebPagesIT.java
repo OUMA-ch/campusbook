@@ -228,6 +228,25 @@ class WebPagesIT {
                         not(containsString(email(Role.PROF))))));
     }
 
+    /** At 09:00 only 08:00 is over. A booked hour keeps its status, and a day too far away is not past. */
+    @Test
+    void planningSaysPastOnlyForAFreeHourAlreadyStarted() throws Exception {
+        String past = "<span class=\"slot closed\">Passé</span>";
+        String tooFar = "<span class=\"slot closed\">Libre</span>";
+
+        mvc.perform(get("/").with(as(Role.ETUDIANT)))
+                .andExpect(content().string(allOf(containsString(past), not(containsString(tooFar)),
+                        containsString("start=09:00"), not(containsString("start=08:00")))));
+        mvc.perform(get("/").param("date", "2030-03-19").with(as(Role.ETUDIANT)))
+                .andExpect(content().string(allOf(containsString(tooFar), not(containsString(past)))));
+
+        dayHas(new Booking(room, prof, new TimeSlot(LocalDateTime.of(2030, 3, 4, 8, 0),
+                LocalDateTime.of(2030, 3, 4, 9, 0)), "Motif privé", BookingStatus.CONFIRMEE,
+                LocalDateTime.of(2030, 3, 1, 9, 0)));
+        mvc.perform(get("/").with(as(Role.ETUDIANT)))
+                .andExpect(content().string(allOf(containsString("Réservé"), not(containsString(past)))));
+    }
+
     @ParameterizedTest
     @EnumSource(Role.class)
     void planningOfTheApiHidesPrivateDataFromEveryRole(Role role) throws Exception {
