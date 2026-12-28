@@ -121,6 +121,13 @@ Projet DevOps : application de réservation de salles pour un campus.
 
 Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'API et dans les pages.
 
+## Collection Postman
+- `postman/` : collection (v2.1) et environnement. Mode d'emploi dans `README.md`. Un endpoint `/api` ajouté ou modifié doit l'être aussi dans la collection.
+- `demoPassword` reste **vide** dans Git : ne jamais y écrire de mot de passe, ni exporter l'environnement rempli.
+- Chaque dossier marche seul, vérifie ses codes HTTP et nettoie ce qu'il crée. La date vient du serveur (`GET /api/planning`), et l'étudiant réserve le premier jour libre à partir de demain.
+- Rien ne se supprime par l'API : la salle `TEST Postman`, l'équipement et le compte de test sont réutilisés ; « Parcours complet » laisse une salle désactivée par lancement.
+- Vérification : Newman avec `npx`, sur une base temporaire (`DB_URL`), jamais sur `campusbook`.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
 2. Login et rôles — **fait**
