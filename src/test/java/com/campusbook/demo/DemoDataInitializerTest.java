@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -54,6 +55,8 @@ import com.campusbook.user.UserService;
 class DemoDataInitializerTest {
 
     private static final String PASSWORD = "s3cret-${value}";
+    private static final Set<String> DEMO_EMAILS = Set.of("admin@demo.campusbook.test",
+            "prof@demo.campusbook.test", "etudiant@demo.campusbook.test");
 
     @Autowired
     private RoomService roomService;
@@ -150,6 +153,40 @@ class DemoDataInitializerTest {
     }
 
     @Test
+    void existingDemoAccountsGetThePasswordAndNothingElseChanges(CapturedOutput output) {
+        demoAccountsExist();
+
+        run(Map.of("APP_DEMO_PASSWORD", PASSWORD));
+
+        assertThat(users).filteredOn(user -> user.getEmail().endsWith("@demo.campusbook.test")).hasSize(4);
+        for (User user : users) {
+            if (DEMO_EMAILS.contains(user.getEmail())) {
+                assertThat(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).isTrue();
+            } else {
+                assertThat(user.getPasswordHash()).isEqualTo("old-hash");
+            }
+            assertThat(user.getName()).isEqualTo("Nom");
+            assertThat(user.getRole()).isEqualTo(Role.PROF);
+        }
+        assertNothingCreated();
+        verifyNoInteractions(bookingRepository, notificationRepository, equipmentRepository);
+        assertThat(output).contains("Demo accounts whose password is now the value of APP_DEMO_PASSWORD: 3.")
+                .doesNotContain(PASSWORD);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "short7!"})
+    void invalidPasswordResetsNothing(String password, CapturedOutput output) {
+        demoAccountsExist();
+
+        run(Map.of("APP_DEMO_PASSWORD", password));
+
+        assertThat(users).allMatch(user -> user.getPasswordHash().equals("old-hash"));
+        assertThat(output).contains("not reset").doesNotContain("short7!");
+    }
+
+    @Test
     void existingAccountIsKept(CapturedOutput output) {
         when(userRepository.existsByEmailIgnoreCase("admin@demo.campusbook.test")).thenReturn(true);
 
@@ -157,6 +194,18 @@ class DemoDataInitializerTest {
 
         assertNothingCreated();
         assertThat(output).contains("Demo data not created, nothing was changed");
+    }
+
+    /** The three demo accounts and two others, in an application that already has a room. */
+    private void demoAccountsExist() {
+        for (String email : List.of("admin@demo.campusbook.test", "prof@demo.campusbook.test",
+                "etudiant@demo.campusbook.test", "other@demo.campusbook.test", "admin@campus.test")) {
+            store(users, new User("Nom", email, "old-hash", Role.PROF));
+        }
+        when(userRepository.findAllSortedByName()).thenReturn(users);
+        when(userRepository.findByIdForUpdate(any())).thenAnswer(call -> users.stream()
+                .filter(user -> user.getId().equals(call.getArgument(0))).findFirst());
+        when(roomRepository.findAllByOrderByNameAsc()).thenReturn(List.of(new Room("TEST", 10, Set.of())));
     }
 
     private void assertNothingCreated() {

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,11 +34,13 @@ import com.campusbook.room.RoomService;
 import com.campusbook.user.FirstAdminInitializer;
 import com.campusbook.user.Role;
 import com.campusbook.user.UserRequest;
+import com.campusbook.user.UserResponse;
 import com.campusbook.user.UserService;
 
 /**
- * Fills an empty application for a demonstration. Only with the "demo" profile, and only when there
- * is no room at all. It never changes or deletes anything: it creates everything, or nothing.
+ * Prepares a demonstration, only with the "demo" profile. First, the demo accounts that already exist
+ * get the password of APP_DEMO_PASSWORD, so a forgotten one can be replaced. Then an application
+ * without any room is filled: everything is created, or nothing. Nothing else is ever changed.
  */
 @Component
 @Profile("demo")
@@ -48,6 +51,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     static final String ADMIN = "admin@demo.campusbook.test";
     static final String PROF = "prof@demo.campusbook.test";
     static final String STUDENT = "etudiant@demo.campusbook.test";
+    private static final Set<String> ACCOUNTS = Set.of(ADMIN, PROF, STUDENT);
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataInitializer.class);
 
@@ -80,18 +84,37 @@ public class DemoDataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        runAsAdmin(this::createIfEmpty);
-    }
-
-    private void createIfEmpty() {
-        if (!roomService.findAll(true).isEmpty()) {
-            log.info("Demo data not created: the database already contains rooms. Nothing was changed.");
-            return;
-        }
         String password = environment.get(PASSWORD);
         if (password == null || password.isBlank()) {
-            log.warn("Demo data not created: no account can be created without a password. "
-                    + "Set {}, then restart.", PASSWORD);
+            log.warn("Demo data not created and demo passwords not reset. Set {}, then restart.", PASSWORD);
+            return;
+        }
+        runAsAdmin(() -> {
+            resetPasswords(password);
+            createIfEmpty(password);
+        });
+    }
+
+    /** Exact emails only: any other account keeps its password. */
+    private void resetPasswords(String password) {
+        try {
+            // One transaction: the three accounts always have the same password.
+            Integer count = transaction.execute(status -> {
+                List<UserResponse> accounts = userService.findAll().stream()
+                        .filter(user -> ACCOUNTS.contains(user.email()))
+                        .toList();
+                accounts.forEach(account -> userService.changePassword(account.id(), password));
+                return accounts.size();
+            });
+            log.info("Demo accounts whose password is now the value of {}: {}.", PASSWORD, count);
+        } catch (InvalidRequestException ex) {
+            log.warn("Demo passwords not reset, nothing was changed: {}", ex.getMessage());
+        }
+    }
+
+    private void createIfEmpty(String password) {
+        if (!roomService.findAll(true).isEmpty()) {
+            log.info("Demo data not created: the database already contains rooms. Nothing was changed.");
             return;
         }
         try {

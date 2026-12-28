@@ -92,7 +92,9 @@ Projet DevOps : application de réservation de salles pour un campus.
 - `PlanningService` sert la page d'accueil et `GET /api/planning?date=`. `PlanningResponse` ne contient jamais le nom, l'email ni le motif : ne pas en ajouter. Une case est cliquable selon `TimeSlotValidator.isBookable` (mêmes règles que la réservation).
 - `Booking.isCancellable` est la règle de `cancel` : elle décide aussi si le bouton Annuler est affiché. La réservation d'un autre donne 404 sur la page de confirmation.
 - Erreurs : `GlobalExceptionHandler` seulement pour les `@RestController`, `PageExceptionHandler` pour `web`. Le reste passe par `ErrorPageController` (`/error`) : `ProblemDetail` pour `/api/**`, page HTML sinon. Textes dans `ErrorText`, sans détail technique.
-- Profil `demo` (`DemoDataInitializer`), jamais actif par défaut : seulement si aucune salle n'existe (même inactive), avec `APP_DEMO_PASSWORD`. Une seule transaction : tout est créé, ou rien. Comptes : `admin@`, `prof@` et `etudiant@demo.campusbook.test`.
+- Profil `demo` (`DemoDataInitializer`), jamais actif par défaut, avec `APP_DEMO_PASSWORD`. Comptes : `admin@`, `prof@` et `etudiant@demo.campusbook.test`.
+  - À chaque démarrage, ces 3 comptes (emails exacts, s'ils existent) reçoivent le mot de passe de `APP_DEMO_PASSWORD`. Aucun autre compte ni aucune autre donnée ne change. Mot de passe oublié : changer la variable, puis redémarrer.
+  - Les données sont créées seulement si aucune salle n'existe (même inactive). Une seule transaction : tout est créé, ou rien.
 - Dépendances ajoutées : `spring-boot-starter-thymeleaf` et `thymeleaf-extras-springsecurity6`.
 - Aucune migration n'a été nécessaire.
 
