@@ -1,6 +1,41 @@
 # campusbook
 
+[![CI](https://github.com/OUMA-ch/campusbook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OUMA-ch/campusbook/actions/workflows/ci.yml)
+
 Application de réservation de salles pour un campus.
+
+## Lancer avec Docker
+
+Il faut seulement Docker (ni Java, ni Maven). Dans PowerShell :
+
+```powershell
+docker compose --profile app up -d --build --wait
+```
+
+L'application est sur `http://localhost:8081`. Elle démarre après la base, et la commande rend la main quand les deux répondent.
+
+Réglages, à définir dans le terminal avant la commande :
+
+| Variable | Rôle |
+|---|---|
+| `APP_PORT` | Port sur le PC (8081 par défaut) |
+| `APP_ADMIN_NAME`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` | Premier compte admin, créé seulement si aucun admin n'existe |
+| `SPRING_PROFILES_ACTIVE=demo` et `APP_DEMO_PASSWORD` | Comptes et données de démo |
+
+Arrêter l'application en gardant la base : `docker compose stop app`. Ne pas utiliser `down -v` : cela supprime les données.
+
+Pour développer, `docker compose up -d --wait` lance toujours seulement la base (port 5433).
+
+## Pipeline CI
+
+Le fichier `.github/workflows/ci.yml` se lance à chaque push sur `main` et à chaque pull request.
+
+1. **Tests and coverage** : installe Java 21 (dépendances Maven en cache), puis lance `./mvnw verify`, c'est-à-dire tous les tests et 70 % de couverture au minimum. Le rapport JaCoCo et le JAR sont gardés 14 jours (page du lancement, « Artifacts »). En cas d'échec, les rapports de tests aussi.
+2. **Docker image and Trivy scan** : seulement si les tests passent. Construit l'image, puis Trivy cherche les failles connues dans le système, Java et les bibliothèques, et les secrets oubliés. Une faille HIGH ou CRITICAL fait échouer le pipeline.
+
+Une faille sans correctif disponible ne bloque pas : aucune mise à jour ne peut la corriger. Dès qu'un correctif existe, elle bloque.
+
+Le pipeline a seulement le droit de lire le code et n'utilise aucun secret. Les actions sont fixées par le SHA de leur commit, car un tag peut être déplacé vers un autre code.
 
 ## Tests
 

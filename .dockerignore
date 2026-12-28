@@ -1,0 +1,39 @@
+# Everything here stays out of the build: smaller, and no secret can enter a layer.
+
+# Git and CI
+.git
+.gitignore
+.gitattributes
+.github
+
+# Build output: the image builds its own JAR
+target
+build
+
+# Secrets and local settings
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.tfvars
+**/*.tfstate*
+
+# Postman: the local folders may contain the demo password
+.postman
+postman
+
+# IDE
+.idea
+.vscode
+.settings
+.classpath
+.project
+*.iml
+
+# Not needed to build
+.claude
+Dockerfile
+.dockerignore
+compose*.yaml
+*.md
+mvnw.cmd

@@ -89,7 +89,7 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Pages : `/login`, `/` (planning), `/salles`, `/reserver`, `/mes-reservations`, `/mes-reservations/{id}/annuler`, `/notifications`.
 - Templates : `layout.html` (en-tête et menu), `fragments.html` (messages, statut, pagination). Toujours `th:text`, jamais `th:utext`. Formulaires avec `th:action` (ajoute le jeton CSRF), puis redirection après un succès.
 - Tout marche sans JavaScript : l'annulation se confirme sur une vraie page. `app.js` met seulement à jour le créneau rappelé.
-- `PlanningService` sert la page d'accueil et `GET /api/planning?date=`. `PlanningResponse` ne contient jamais le nom, l'email ni le motif : ne pas en ajouter. Une case est cliquable selon `TimeSlotValidator.isBookable` (mêmes règles que la réservation).
+- `PlanningService` sert la page d'accueil et `GET /api/planning?date=`. `PlanningResponse` ne contient jamais le nom, l'email ni le motif : ne pas en ajouter. Une case est cliquable selon `TimeSlotValidator.isBookable` (mêmes règles que la réservation). Une heure libre déjà commencée affiche « Passé » (`Cell.past`).
 - `Booking.isCancellable` est la règle de `cancel` : elle décide aussi si le bouton Annuler est affiché. La réservation d'un autre donne 404 sur la page de confirmation.
 - Erreurs : `GlobalExceptionHandler` seulement pour les `@RestController`, `PageExceptionHandler` pour `web`. Le reste passe par `ErrorPageController` (`/error`) : `ProblemDetail` pour `/api/**`, page HTML sinon. Textes dans `ErrorText`, sans détail technique.
 - Profil `demo` (`DemoDataInitializer`), jamais actif par défaut, avec `APP_DEMO_PASSWORD`. Comptes : `admin@`, `prof@` et `etudiant@demo.campusbook.test`.
@@ -143,6 +143,16 @@ Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'A
 - Rien ne se supprime par l'API : la salle `TEST Postman`, l'équipement et le compte de test sont réutilisés ; « Parcours complet » laisse une salle désactivée par lancement.
 - Vérification : Newman avec `npx`, sur une base temporaire (`DB_URL`), jamais sur `campusbook`.
 
+## Docker et CI (étape 7, partie A)
+- `Dockerfile` : build avec le JDK 21, puis image finale : Alpine vide et le dossier du JRE 21 (l'image Temurin complète apportait des failles HIGH dans des paquets inutiles), avec `apk upgrade`. Utilisateur 10001, port 8080. Les dépendances et notre code sont dans des couches séparées. Les tests ne tournent pas dans ce build : la CI les lance avant.
+- Taille : environ 250 Mo de fichiers (limite : 300). Docker Desktop affiche plus (« DISK USAGE »), car il ajoute la copie compressée.
+- Mémoire : `MaxRAMPercentage=50`, donc 256 Mo de heap pour 512 Mo (taille prévue sur AWS). Le reste sert aux classes, aux threads et au JIT. Heap plein : le processus s'arrête.
+- `compose.yaml` : l'app est dans le profil `app`. Sans ce profil, seule la base démarre. Port du PC : `APP_PORT` (8081 par défaut), pas `SERVER_PORT`, qui sert au lancement avec Maven. `start_period` de 240 s : le démarrage a pris plus de 2 minutes sur un PC chargé.
+- Essayer la pile sans toucher à `campusbook` : autre projet (`docker compose -p ...`), autres ports (fichier avec `ports: !override`), puis supprimer seulement le volume de ce projet, par son nom.
+- `.env` est ignoré par Git et par le build de l'image.
+- CI (`.github/workflows/ci.yml`) : job `tests` (`mvnw verify`, artefacts `jacoco-report` et `campusbook-jar`, utilisé à l'étape 8), puis job `image` (build et Trivy). Aucun secret, `contents: read`. Chaque action est fixée par le SHA complet du commit, avec la version en commentaire.
+- Trivy bloque sur HIGH et CRITICAL, sauf les failles sans correctif (`ignore-unfixed`). Une faille se corrige par une mise à jour. Pas de `.trivyignore` sans demander.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
 2. Login et rôles — **fait**
@@ -153,6 +163,8 @@ Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'A
    - Partie B, pages de l'admin et quatre améliorations — **fait**
 6. Tests d'intégration et couverture 70 % — **fait**
 7. Docker, CI/CD, Terraform, AWS
+   - Partie A, Docker et CI — **fait**
+   - Partie B, Terraform, AWS et déploiement
 8. Ansible
 
 Avancer une étape à la fois, et attendre l'accord avant de commencer la suivante.
@@ -160,6 +172,7 @@ Avancer une étape à la fois, et attendre l'accord avant de commencer la suivan
 ## Commandes utiles
 ```powershell
 docker compose up -d --wait
+docker compose --profile app up -d --build --wait   # base et application, port 8081
 .\mvnw.cmd test     # tests unitaires
 .\mvnw.cmd verify   # tous les tests et la couverture (Docker obligatoire)
 $env:SERVER_PORT = "8081"; .\mvnw.cmd spring-boot:run

@@ -15,5 +15,40 @@ services:
       timeout: 3s
       retries: 10
 
+  # Only with "--profile app": without it, Compose starts just the database for development.
+  app:
+    profiles: ["app"]
+    build: .
+    image: campusbook:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the Compose network: the name of the service, and the port of the container (not 5433).
+      DB_URL: jdbc:postgresql://db:5432/campusbook
+      DB_USERNAME: campusbook
+      DB_PASSWORD: campusbook
+      # Without a value here: copied from the terminal (or .env), and absent if not set there.
+      APP_ADMIN_NAME:
+      APP_ADMIN_EMAIL:
+      APP_ADMIN_PASSWORD:
+      SPRING_PROFILES_ACTIVE:
+      APP_DEMO_PASSWORD:
+    ports:
+      - "${APP_PORT:-8081}:8080"
+    # Same size as planned on AWS.
+    mem_limit: 512m
+    # Spring Boot gives the current requests up to 30 s to finish; the default of Docker is 10 s.
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # The failures during the startup do not count: it can take over 2 minutes on a busy PC.
+      # It is only a maximum: the app is healthy as soon as it answers, checked every 2 s.
+      start_period: 240s
+      start_interval: 2s
+
 volumes:
   db-data:
