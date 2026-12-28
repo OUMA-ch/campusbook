@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Historique', 'admin-history', ~{::section})}">
+<body>
+<section>
+    <h1>Historique des réservations</h1>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <form class="card filters" method="get" th:action="@{/admin/historique}">
+        <div class="field-row">
+            <div class="field">
+                <label for="status">Statut</label>
+                <select id="status" name="status">
+                    <option value="">Tous</option>
+                    <option th:each="status : ${statuses}" th:value="${status.name()}" th:text="${status.label}"
+                            th:selected="${status.name() == form.status}">Confirmée</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="roomId">Salle</label>
+                <select id="roomId" name="roomId">
+                    <option value="">Toutes</option>
+                    <option th:each="room : ${rooms}" th:value="${room.id}"
+                            th:text="${room.name} + (${room.active} ? '' : ' (désactivée)')"
+                            th:selected="${#strings.toString(room.id) == form.roomId}">Salle A101</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="date">Date du créneau</label>
+                <input id="date" name="date" type="date" min="2000-01-01" max="2100-12-31" th:value="${form.date}">
+            </div>
+        </div>
+        <div class="actions">
+            <button class="button" type="submit">Filtrer</button>
+            <a class="button secondary" th:href="@{/admin/historique}">Effacer les filtres</a>
+        </div>
+    </form>
+
+    <th:block th:if="${bookings != null}">
+        <h2 aria-live="polite" th:text="${bookings.totalElements == 0 ? 'Aucune réservation' : (bookings.totalElements == 1 ? '1 réservation' : bookings.totalElements + ' réservations')}">3 réservations</h2>
+        <div class="card empty" th:if="${bookings.totalElements == 0}">
+            <p>Aucune réservation ne correspond à ces filtres.</p>
+        </div>
+        <div class="card empty" th:if="${bookings.totalElements > 0 and #lists.isEmpty(bookings.content)}">
+            <p>Cette page est vide.</p>
+            <a class="button secondary" th:href="@{${path}}">Revenir à la première page</a>
+        </div>
+        <ul class="results">
+            <li class="card result" th:each="item : ${bookings.content}" th:with="booking=${item.booking}">
+                <div>
+                    <h3 class="item-title"><span class="wrap" th:text="${booking.room.name}">Salle A101</span>
+                        <span th:replace="~{fragments :: status(${booking.status})}">Confirmée</span></h3>
+                    <p><strong th:replace="~{fragments :: slot(${booking})}">24/12/2026, de 10:00 à 12:00</strong></p>
+                    <p class="wrap">Réservé par <span th:text="${booking.owner.name}">Nom</span>
+                        <span class="muted" th:text="|(${booking.owner.email})|">(email)</span></p>
+                    <p class="muted wrap" th:text="'Motif : ' + ${booking.purpose}">Motif : révision</p>
+                    <p class="reason wrap" th:if="${booking.rejectionReason}"
+                       th:text="'Raison du refus : ' + ${booking.rejectionReason}">Raison du refus : travaux</p>
+                </div>
+                <a class="button danger" th:if="${item.cancellable}"
+                   th:href="@{/admin/historique/{id}/annuler(id=${booking.id})}"
+                   th:attr="aria-label=|Annuler la réservation de ${booking.owner.name}, ${booking.room.name}, ${#temporals.format(booking.startTime, 'dd/MM/yyyy HH:mm')}|">Annuler</a>
+            </li>
+        </ul>
+        <nav th:replace="~{fragments :: pagination(${bookings}, ${path})}"></nav>
+    </th:block>
+</section>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Décider une demande', 'admin-requests', ~{::section})}">
+<body>
+<section class="medium" th:with="pending=${item.booking.status.name() == 'EN_ATTENTE'}">
+    <h1 th:text="${pending} ? 'Refuser cette demande ?' : 'Demande déjà traitée'">Refuser cette demande ?</h1>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+    <div class="card">
+        <dl th:replace="~{fragments :: bookingSummary(${item.booking})}"></dl>
+        <p th:unless="${pending}">Voici l'état actuel de cette demande. Il n'y a plus rien à décider.</p>
+        <p class="reason" th:if="${pending and !item.approvable}">Ce créneau a déjà commencé : vous pouvez seulement refuser cette demande.</p>
+        <form method="post" th:if="${pending}" th:action="@{/admin/demandes/{id}/refuser(id=${item.booking.id})}">
+            <div class="field">
+                <label for="reason">Raison du refus</label>
+                <textarea id="reason" name="reason" rows="3" maxlength="255" required
+                          aria-describedby="reason-help" th:text="${reason}"></textarea>
+                <p class="help" id="reason-help">Le demandeur lira cette raison. 255 caractères au maximum.</p>
+            </div>
+            <div class="actions">
+                <button class="button danger" type="submit">Refuser la demande</button>
+                <a class="button secondary" th:href="@{/admin/demandes}">Retour aux demandes</a>
+            </div>
+        </form>
+        <div class="actions" th:unless="${pending}">
+            <a class="button secondary" th:href="@{/admin/demandes}">Retour aux demandes</a>
+        </div>
+    </div>
+</section>
+</body>
+</html>

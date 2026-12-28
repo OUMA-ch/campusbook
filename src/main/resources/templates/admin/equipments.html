@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Gérer les équipements', 'admin-equipments', ~{::section})}">
+<body>
+<section class="medium">
+    <h1>Équipements</h1>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <form class="card add-form" method="post" th:action="@{/admin/equipements}">
+        <div class="field">
+            <label for="name">Nouvel équipement</label>
+            <input id="name" name="name" type="text" maxlength="100" required th:value="${name}">
+        </div>
+        <button class="button" type="submit">Ajouter</button>
+    </form>
+    <div class="card empty" th:if="${#lists.isEmpty(equipments)}">
+        <h2>Aucun équipement</h2>
+        <p>Ajoutez par exemple un projecteur ou un tableau blanc.</p>
+    </div>
+    <ul class="results">
+        <li class="card result" th:each="equipment : ${equipments}">
+            <div><h2 class="item-title wrap" th:text="${equipment.name}">Projecteur</h2></div>
+            <a class="button secondary" th:href="@{/admin/equipements/{id}/renommer(id=${equipment.id})}"
+               th:attr="aria-label=|Renommer ${equipment.name}|">Renommer</a>
+        </li>
+    </ul>
+</section>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Renommer un équipement', 'admin-equipments', ~{::section})}">
+<body>
+<section class="medium">
+    <h1>Renommer un équipement</h1>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+    <form class="card" method="post" th:action="@{/admin/equipements/{id}/renommer(id=${equipment.id})}">
+        <p>Nom actuel : <strong class="wrap" th:text="${equipment.name}">Projecteur</strong></p>
+        <div class="field">
+            <label for="name">Nouveau nom</label>
+            <input id="name" name="name" type="text" maxlength="100" required aria-describedby="name-help"
+                   th:value="${name}">
+            <p class="help" id="name-help">Le nouveau nom apparaît dans toutes les salles qui ont cet équipement.</p>
+        </div>
+        <div class="actions">
+            <button class="button" type="submit">Enregistrer</button>
+            <a class="button secondary" th:href="@{/admin/equipements}">Retour aux équipements</a>
+        </div>
+    </form>
+</section>
+</body>
+</html>

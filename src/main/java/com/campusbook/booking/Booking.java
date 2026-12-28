@@ -81,7 +81,7 @@ public class Booking {
     /** EN_ATTENTE -> CONFIRMEE, before the start. */
     public void approve(User admin, LocalDateTime now) {
         requirePending();
-        if (!now.isBefore(startTime)) {
+        if (!isApprovable(now)) {
             throw new ConflictException("Cette réservation a déjà commencé.");
         }
         status = BookingStatus.CONFIRMEE;
@@ -110,6 +110,11 @@ public class Booking {
     /** Same rule as cancel: the pages use it to show the button only when it would work. */
     public boolean isCancellable(boolean byAdmin, LocalDateTime now) {
         return BookingStatus.BLOCKING.contains(status) && now.isBefore(byAdmin ? endTime : startTime);
+    }
+
+    /** Same rule as approve: a pending request that has started can only be rejected. */
+    public boolean isApprovable(LocalDateTime now) {
+        return status == BookingStatus.EN_ATTENTE && now.isBefore(startTime);
     }
 
     private void requirePending() {

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Gérer les utilisateurs', 'admin-users', ~{::section})}">
+<body>
+<section>
+    <div class="title-row">
+        <h1>Utilisateurs</h1>
+        <a class="button" th:href="@{/admin/utilisateurs/nouveau}">Ajouter un compte</a>
+    </div>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <div class="card empty" th:if="${#lists.isEmpty(users)}">
+        <h2>Aucun compte</h2>
+    </div>
+    <ul class="results">
+        <li class="card result" th:each="account : ${users}">
+            <div>
+                <h2 class="item-title"><span class="wrap" th:text="${account.name}">Nom</span>
+                    <span class="badge new" th:text="${account.role.label}">Étudiant</span></h2>
+                <p class="muted wrap" th:text="${account.email}">email</p>
+            </div>
+            <div class="row-actions">
+                <a class="button secondary" th:href="@{/admin/utilisateurs/{id}/modifier(id=${account.id})}"
+                   th:attr="aria-label=|Modifier le compte de ${account.name}|">Modifier</a>
+                <a class="button secondary" th:href="@{/admin/utilisateurs/{id}/mot-de-passe(id=${account.id})}"
+                   th:attr="aria-label=|Changer le mot de passe de ${account.name}|">Mot de passe</a>
+            </div>
+        </li>
+    </ul>
+</section>
+</body>
+</html>

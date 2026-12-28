@@ -76,6 +76,7 @@ public class SecurityConfig {
                         // Internal forward to /error: without this, an API error becomes a redirect to /login.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health", "/css/**", "/js/**", "/icon.svg").permitAll()
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").permitAll())
                 .logout(logout -> logout.permitAll())

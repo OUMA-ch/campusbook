@@ -64,24 +64,57 @@ public class RoomService {
     @Transactional
     public RoomResponse update(Long id, RoomUpdateRequest request) {
         Room room = getRoom(id);
-        String name = validName(request.name());
-        int capacity = validCapacity(request.capacity());
         if (request.active() == null) {
             throw new InvalidRequestException("Il faut préciser si la salle est active.");
         }
-        Set<Equipment> equipments = loadEquipments(request.equipmentIds());
+        return update(room, id, request.name(), request.capacity(), request.equipmentIds(), request.active());
+    }
+
+    /** The active state is not in the form: if another admin has just changed it, it stays. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public RoomResponse updateDetails(Long id, RoomRequest request) {
+        Room room = lockRoom(id);
+        return update(room, id, request.name(), request.capacity(), request.equipmentIds(), room.isActive());
+    }
+
+    /** The bookings of the room are not touched. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public RoomResponse changeActive(Long id, boolean active) {
+        Room room = lockRoom(id);
+        if (room.isActive() == active) {
+            throw new ConflictException("La salle « " + room.getName() + " » est déjà "
+                    + (active ? "active." : "désactivée."));
+        }
+        room.changeActive(active);
+        return RoomResponse.from(room);
+    }
+
+    private RoomResponse update(Room room, Long id, String rawName, Integer rawCapacity, List<Long> equipmentIds,
+                                boolean active) {
+        String name = validName(rawName);
+        int capacity = validCapacity(rawCapacity);
+        Set<Equipment> equipments = loadEquipments(equipmentIds);
         // "AndIdNot": the room may keep its own name without a conflict.
         if (roomRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new ConflictException("La salle « " + name + " » existe déjà.");
         }
-        room.update(name, capacity, equipments, request.active());
+        room.update(name, capacity, equipments, active);
         // No save() needed: the room is managed, Hibernate flushes the changes at commit.
         return RoomResponse.from(room);
     }
 
     private Room getRoom(Long id) {
-        return roomRepository.findWithEquipmentsById(id)
-                .orElseThrow(() -> new NotFoundException("Salle " + id + " introuvable."));
+        return roomRepository.findWithEquipmentsById(id).orElseThrow(() -> roomNotFound(id));
+    }
+
+    private Room lockRoom(Long id) {
+        return roomRepository.findByIdForUpdate(id).orElseThrow(() -> roomNotFound(id));
+    }
+
+    private static NotFoundException roomNotFound(Long id) {
+        return new NotFoundException("Salle " + id + " introuvable.");
     }
 
     private Set<Equipment> loadEquipments(List<Long> equipmentIds) {

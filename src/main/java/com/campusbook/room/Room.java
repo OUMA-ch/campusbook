@@ -56,6 +56,10 @@ public class Room {
         this.equipments.addAll(equipments);
     }
 
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
+
     public Long getId() {
         return id;
     }

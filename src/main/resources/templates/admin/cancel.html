@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Annuler une réservation', 'admin-history', ~{::section})}">
+<body>
+<section class="medium">
+    <h1 th:text="${item.cancellable} ? 'Annuler cette réservation ?' : 'Annulation impossible'">Annuler cette réservation ?</h1>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+    <div class="card">
+        <dl th:replace="~{fragments :: bookingSummary(${item.booking})}"></dl>
+        <p th:if="${item.cancellable}">La salle redeviendra libre pour les autres. Vous ne pourrez pas revenir en arrière.</p>
+        <p th:if="${item.cancellable and item.booking.owner.email != currentUser?.email}">La personne qui a réservé recevra une notification.</p>
+        <p th:unless="${item.cancellable}">Voici l'état actuel de cette réservation : elle est terminée ou n'est plus active.</p>
+        <div class="actions">
+            <form method="post" th:if="${item.cancellable}"
+                  th:action="@{/admin/historique/{id}/annuler(id=${item.booking.id})}">
+                <button class="button danger" type="submit">Oui, annuler</button>
+            </form>
+            <a class="button secondary" th:href="@{/admin/historique}">Retour à l'historique</a>
+        </div>
+    </div>
+</section>
+</body>
+</html>

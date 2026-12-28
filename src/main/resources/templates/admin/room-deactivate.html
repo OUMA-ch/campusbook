@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Désactiver une salle', 'admin-rooms', ~{::section})}">
+<body>
+<section class="medium">
+    <h1 th:text="${room.active} ? 'Désactiver cette salle ?' : 'Salle déjà désactivée'">Désactiver cette salle ?</h1>
+    <div class="card">
+        <p><strong class="wrap" th:text="${room.name}">Salle A101</strong></p>
+        <p th:if="${bookingCount == 0}">Cette salle n'a aucune réservation à venir.</p>
+        <p class="alert info" th:if="${bookingCount > 0}">Cette salle a
+            <strong th:text="${bookingCount == 1} ? '1 réservation' : ${bookingCount} + ' réservations'">3 réservations</strong>
+            en cours ou à venir (en attente ou confirmées). Elles restent valables : pour les annuler, passez par
+            <a th:href="@{/admin/historique(roomId=${room.id})}">l'historique de cette salle</a>.</p>
+        <p th:if="${room.active}">Personne ne pourra plus réserver cette salle. Vous pourrez la réactiver.</p>
+        <div class="actions">
+            <form method="post" th:if="${room.active}" th:action="@{/admin/salles/{id}/desactiver(id=${room.id})}">
+                <input type="hidden" name="confirmed" value="true">
+                <button class="button danger" type="submit">Oui, désactiver</button>
+            </form>
+            <a class="button secondary" th:href="@{/admin/salles}">Retour aux salles</a>
+        </div>
+    </div>
+</section>
+</body>
+</html>

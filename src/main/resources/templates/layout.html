@@ -24,10 +24,27 @@
                             th:text="${unreadCount}">2</span><span class="visually-hidden"> non lues</span></span></a>
             </nav>
             <form class="logout" method="post" th:action="@{/logout}">
-                <span class="account" sec:authentication="name">email</span>
+                <span class="account" th:if="${currentUser != null}"><strong th:text="${currentUser.name}">Nom</strong>
+                    <span th:text="${currentUser.role.label}">Étudiant</span></span>
+                <span class="account" th:if="${currentUser == null}" sec:authentication="name">email</span>
                 <button class="button secondary small" type="submit">Se déconnecter</button>
             </form>
         </th:block>
+    </div>
+    <!--/* Only to simplify the page: the rights are checked in SecurityConfig and in the services. */-->
+    <div class="admin-bar" sec:authorize="hasRole('ADMIN')">
+        <div class="container">
+            <strong id="admin-title">Administration</strong>
+            <nav class="menu" aria-labelledby="admin-title">
+                <a th:href="@{/admin/demandes}" th:attr="aria-current=${active == 'admin-requests' ? 'page' : null}">Demandes
+                    <span class="counter" th:if="${pendingCount != null and pendingCount > 0}"><span
+                            th:text="${pendingCount}">2</span><span class="visually-hidden"> en attente</span></span></a>
+                <a th:href="@{/admin/salles}" th:attr="aria-current=${active == 'admin-rooms' ? 'page' : null}">Salles</a>
+                <a th:href="@{/admin/equipements}" th:attr="aria-current=${active == 'admin-equipments' ? 'page' : null}">Équipements</a>
+                <a th:href="@{/admin/utilisateurs}" th:attr="aria-current=${active == 'admin-users' ? 'page' : null}">Utilisateurs</a>
+                <a th:href="@{/admin/historique}" th:attr="aria-current=${active == 'admin-history' ? 'page' : null}">Historique</a>
+            </nav>
+        </div>
     </div>
 </header>
 <main id="content" class="container" tabindex="-1">

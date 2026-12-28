@@ -58,7 +58,7 @@ public class UserService {
     @Transactional
     public UserResponse update(Long id, UserUpdateRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Utilisateur " + id + " introuvable."));
+                .orElseThrow(() -> userNotFound(id));
         String name = validName(request.name());
         Role role = validRole(request.role());
         String newPassword = request.password() == null ? null : validPassword(request.password());
@@ -69,6 +69,21 @@ public class UserService {
         if (newPassword != null) {
             user.changePasswordHash(passwordEncoder.encode(newPassword));
         }
+        return UserResponse.from(user);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public UserResponse findById(Long id) {
+        return userRepository.findById(id).map(UserResponse::from).orElseThrow(() -> userNotFound(id));
+    }
+
+    /** Locked: the save writes the whole row, and must not undo a role changed at the same moment. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public UserResponse changePassword(Long id, String newPassword) {
+        User user = userRepository.findByIdForUpdate(id).orElseThrow(() -> userNotFound(id));
+        user.changePasswordHash(passwordEncoder.encode(validPassword(newPassword)));
         return UserResponse.from(user);
     }
 
@@ -99,6 +114,10 @@ public class UserService {
         User user = new User(name, email, passwordEncoder.encode(password), role);
         userRepository.save(user);
         return user;
+    }
+
+    private static NotFoundException userNotFound(Long id) {
+        return new NotFoundException("Utilisateur " + id + " introuvable.");
     }
 
     private void requireAnotherAdmin(Long id) {

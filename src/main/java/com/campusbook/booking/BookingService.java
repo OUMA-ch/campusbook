@@ -3,6 +3,7 @@ package com.campusbook.booking;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -69,13 +70,16 @@ public class BookingService {
                 .filter(Room::isActive)
                 .orElseThrow(() -> new NotFoundException("Salle " + request.roomId() + " introuvable."));
 
-        checkRoomIsFree(room, slot);
-        if (user.getRole() == Role.ETUDIANT) {
+        boolean student = user.getRole() == Role.ETUDIANT;
+        if (student && slot.duration().compareTo(properties.studentMaxPerDay()) > 0) {
+            // Too long by itself: another room or hour would not help, so this answer comes first.
             checkDailyLimit(user, slot);
         }
-        BookingStatus status = user.getRole() == Role.ETUDIANT
-                ? BookingStatus.EN_ATTENTE
-                : BookingStatus.CONFIRMEE;
+        checkRoomIsFree(room, slot);
+        if (student) {
+            checkDailyLimit(user, slot);
+        }
+        BookingStatus status = student ? BookingStatus.EN_ATTENTE : BookingStatus.CONFIRMEE;
         Booking booking = bookingRepository.save(
                 new Booking(room, user, slot, purpose, status, LocalDateTime.now(clock)));
         if (status == BookingStatus.EN_ATTENTE) {
@@ -162,6 +166,49 @@ public class BookingService {
         return PageResponse.from(bookings, OwnedBookingResponse::from);
     }
 
+    /** The requests waiting for a decision, the nearest slot first. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public PageResponse<AdminBooking> findPending(PageQuery page) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return PageResponse.from(
+                bookingRepository.findNearestFirst(BookingStatus.EN_ATTENTE, now, page.unsorted()),
+                booking -> AdminBooking.from(booking, now));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public long countPending() {
+        return bookingRepository.countByStatus(BookingStatus.EN_ATTENTE);
+    }
+
+    /** All the bookings that match the filter, the newest first. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public PageResponse<AdminBooking> search(BookingFilter filter, PageQuery page) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return PageResponse.from(
+                bookingRepository.findHistory(filter.status(), filter.roomId(), filter.from(), filter.to(),
+                        page.newestFirst()),
+                booking -> AdminBooking.from(booking, now));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public AdminBooking findById(Long id) {
+        return bookingRepository.findWithRoomAndUserById(id)
+                .map(booking -> AdminBooking.from(booking, LocalDateTime.now(clock)))
+                .orElseThrow(() -> bookingNotFound(id));
+    }
+
+    /** Pending or confirmed bookings of a room that are not finished: what an admin must know before closing it. */
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public long countUnfinished(Long roomId) {
+        return bookingRepository.countByRoomIdAndStatusInAndEndTimeAfter(
+                roomId, BookingStatus.BLOCKING, LocalDateTime.now(clock));
+    }
+
     private User findUser(String email) {
         return userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
@@ -193,24 +240,39 @@ public class BookingService {
     }
 
     private void checkRoomIsFree(Room room, TimeSlot slot) {
-        boolean busy = bookingRepository.findByRoomBetween(room.getId(), BookingStatus.BLOCKING,
+        List<TimeSlot> taken = bookingRepository.findByRoomBetween(room.getId(), BookingStatus.BLOCKING,
                         slot.startOfDay(), slot.startOfNextDay()).stream()
-                .anyMatch(existing -> existing.getSlot().overlaps(slot));
-        if (busy) {
-            throw new ConflictException("La salle « " + room.getName() + " » est déjà réservée sur ce créneau.");
+                .map(Booking::getSlot)
+                .filter(existing -> existing.overlaps(slot))
+                .sorted(Comparator.comparing(TimeSlot::start))
+                .toList();
+        if (!taken.isEmpty()) {
+            // Only the hours: the name and the purpose belong to someone else.
+            throw new ConflictException("La salle est réservée " + FrenchText.periods(taken) + ".");
         }
     }
 
     private void checkDailyLimit(User user, TimeSlot slot) {
         List<Booking> sameDay = bookingRepository.findByUserBetween(user.getId(), BookingStatus.BLOCKING,
                 slot.startOfDay(), slot.startOfNextDay());
-        Duration total = sameDay.stream()
+        Duration max = properties.studentMaxPerDay();
+        Duration booked = sameDay.stream()
                 .map(booking -> booking.getSlot().duration())
-                .reduce(slot.duration(), Duration::plus);
-        if (total.compareTo(properties.studentMaxPerDay()) > 0) {
-            throw new ConflictException("Un étudiant peut réserver au maximum "
-                    + FrenchText.duration(properties.studentMaxPerDay()) + " par jour.");
+                .reduce(Duration.ZERO, Duration::plus);
+        if (booked.plus(slot.duration()).compareTo(max) > 0) {
+            throw new ConflictException(dailyLimitMessage(slot, max, booked));
         }
+    }
+
+    private static String dailyLimitMessage(TimeSlot slot, Duration max, Duration booked) {
+        Duration left = max.minus(booked);
+        // Less than a minute, or negative when the limit was lowered: nothing useful is left.
+        String leftText = left.toMinutes() < 1
+                ? "il ne vous reste plus de temps ce jour-là"
+                : "il vous reste " + FrenchText.duration(left);
+        return "Limite de " + FrenchText.duration(max) + " par jour dépassée : vous "
+                + (booked.isZero() ? "n'avez encore rien réservé" : "avez déjà réservé " + FrenchText.duration(booked))
+                + " le " + FrenchText.DAY.format(slot.start()) + ", " + leftText + ".";
     }
 
     private static String validText(String label, String rawText) {

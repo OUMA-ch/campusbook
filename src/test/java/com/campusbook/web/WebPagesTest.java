@@ -150,14 +150,15 @@ class WebPagesTest {
             "/mes-reservations,  Mes réservations",
             "/notifications,     Notifications",
     })
-    void everyRoleSeesThePagesWithLogoutAndWithoutAdminLink(String url, String title) throws Exception {
+    void everyRoleSeesThePagesAndOnlyTheAdminSeesTheAdminMenu(String url, String title) throws Exception {
         for (Role role : Role.values()) {
             mvc.perform(get(url).with(as(role)))
                     .andExpect(status().isOk())
                     .andExpect(content().contentType("text/html;charset=UTF-8"))
                     .andExpect(content().string(allOf(containsString("<h1>" + title),
                             containsString("Se déconnecter"), containsString("name=\"_csrf\""),
-                            not(containsString("admin/")))));
+                            containsString("Nom " + role), containsString(role.label()),
+                            role == Role.ADMIN ? containsString("/admin/demandes") : not(containsString("admin/")))));
         }
     }
 
@@ -355,7 +356,8 @@ class WebPagesTest {
         mvc.perform(book("11:00", "12:00", XSS).with(as(Role.ETUDIANT)).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(content().string(allOf(
-                        containsString("La salle « Salle A101 » est déjà réservée sur ce créneau."),
+                        containsString("La salle est réservée de 10:00 à 12:00."), not(containsString("Motif privé")),
+                        not(containsString("Nom PROF")),
                         containsString("cherchez une autre salle libre"),
                         containsString("&lt;script&gt;alert(1)&lt;/script&gt;</textarea>"),
                         not(containsString(XSS)))));

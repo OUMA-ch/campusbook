@@ -17,6 +17,21 @@
 <span th:fragment="status(status)" class="badge" th:classappend="${#strings.toLowerCase(status.name())}"
       th:text="${status.label}">Confirmée</span>
 
+<strong th:fragment="slot(booking)"
+        th:text="|${#temporals.format(booking.startTime, 'dd/MM/yyyy')}, de ${#temporals.format(booking.startTime, 'HH:mm')} à ${#temporals.format(booking.endTime, 'HH:mm')}|">24/12/2026, de 10:00 à 12:00</strong>
+
+<!--/* For the admin only: it shows who booked. */-->
+<dl class="summary" th:fragment="bookingSummary(booking)">
+    <div><dt>Demandeur</dt><dd class="wrap"><strong th:text="${booking.owner.name}">Nom</strong>
+        <span class="muted" th:text="|(${booking.owner.email})|">(email)</span></dd></div>
+    <div><dt>Salle</dt><dd class="wrap" th:text="${booking.room.name}">Salle A101</dd></div>
+    <div><dt>Créneau</dt><dd><strong th:replace="~{:: slot(${booking})}">24/12/2026, de 10:00 à 12:00</strong></dd></div>
+    <div><dt>Motif</dt><dd class="wrap" th:text="${booking.purpose}">Révision</dd></div>
+    <div><dt>Statut</dt><dd><span th:replace="~{:: status(${booking.status})}">En attente</span></dd></div>
+    <div th:if="${booking.rejectionReason}"><dt>Raison du refus</dt><dd class="wrap"
+            th:text="${booking.rejectionReason}">Travaux</dd></div>
+</dl>
+
 <nav class="pagination" aria-label="Pages" th:fragment="pagination(list, path)" th:if="${list.totalPages > 1}">
     <a class="button secondary" rel="prev" th:if="${list.page > 0}"
        th:href="@{${path}(page=${list.page - 1})}">Page précédente</a>

@@ -132,6 +132,8 @@ class SecurityTest {
         when(bookingRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(roomRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(equipmentRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(equipmentRepository.findById(1L)).thenReturn(Optional.of(new Equipment("Ancien nom")));
+        when(equipmentRepository.existsByNameIgnoreCaseAndIdNot("Tableau", 1L)).thenReturn(true);
     }
 
     // ---- API: rights of each role ----
@@ -147,6 +149,10 @@ class SecurityTest {
             "PUT  | /api/rooms/1                   | {\"name\":\"C303\",\"capacity\":10,\"active\":true}  | 403 | 403 | 200",
             "GET  | /api/equipments                | -                                                    | 200 | 200 | 200",
             "POST | /api/equipments                | {\"name\":\"Projecteur\"}                            | 403 | 403 | 201",
+            "PUT  | /api/equipments/1              | {\"name\":\"Projecteur\"}                            | 403 | 403 | 200",
+            "PUT  | /api/equipments/1              | {\"name\":\" \"}                                     | 403 | 403 | 400",
+            "PUT  | /api/equipments/1              | {\"name\":\"Tableau\"}                               | 403 | 403 | 409",
+            "PUT  | /api/equipments/99             | {\"name\":\"Projecteur\"}                            | 403 | 403 | 404",
             "GET  | /api/users                     | -                                                    | 403 | 403 | 200",
             "POST | /api/users                     | {\"name\":\"A\",\"email\":\"a@b.test\",\"password\":\"12345678\",\"role\":\"PROF\"} | 403 | 403 | 201",
             "PUT  | /api/users/2                   | {\"name\":\"A\",\"role\":\"PROF\"}                   | 403 | 403 | 200",
@@ -283,6 +289,26 @@ class SecurityTest {
                         .with(httpBasic(email(Role.PROF), PASSWORD)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    /** Same texts as in the pages, and nothing about the person who booked. */
+    @Test
+    void apiExplainsTheConflictAndTheDailyLimit() throws Exception {
+        Room room = roomRepository.findByIdForUpdate(1L).orElseThrow();
+        User student = userRepository.findByEmailIgnoreCase(email(Role.ETUDIANT)).orElseThrow();
+        when(bookingRepository.findByRoomBetween(any(), any(), any(), any()))
+                .thenReturn(List.of(pending(room, student)));
+        String body = "{\"roomId\":1,\"startTime\":\"2030-03-05T11:00\",\"endTime\":\"%s\",\"purpose\":\"TD\"}";
+
+        mvc.perform(call("POST", "/api/bookings", body.formatted("2030-03-05T12:00"))
+                        .with(httpBasic(email(Role.PROF), PASSWORD)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La salle est réservée de 10:00 à 12:00."));
+        mvc.perform(call("POST", "/api/bookings", body.formatted("2030-03-05T14:00"))
+                        .with(httpBasic(email(Role.ETUDIANT), PASSWORD)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Limite de 2 h par jour dépassée : "
+                        + "vous n'avez encore rien réservé le 05/03/2030, il vous reste 2 h."));
     }
 
     @Test

@@ -42,6 +42,40 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @EntityGraph(attributePaths = {"room", "user"})
     Page<Booking> findAllByStatus(BookingStatus status, Pageable pageable);
 
+    /**
+     * For the filters of the history: a null parameter means "all". The casts give PostgreSQL the
+     * type of a null date, which it cannot guess.
+     */
+    @EntityGraph(attributePaths = {"room", "user"})
+    @Query("""
+            select b from Booking b
+            where (:status is null or b.status = :status)
+              and (:roomId is null or b.room.id = :roomId)
+              and (cast(:from as LocalDateTime) is null or b.endTime > :from)
+              and (cast(:to as LocalDateTime) is null or b.startTime < :to)
+            """)
+    Page<Booking> findHistory(BookingStatus status, Long roomId, LocalDateTime from, LocalDateTime to,
+                              Pageable pageable);
+
+    /**
+     * The requests to decide: the nearest slot first. Those that have already started can only be
+     * rejected, so they come last and never hide an urgent one.
+     */
+    @EntityGraph(attributePaths = {"room", "user"})
+    @Query("""
+            select b from Booking b where b.status = :status
+            order by case when b.startTime > :now then 0 else 1 end, b.startTime, b.id
+            """)
+    Page<Booking> findNearestFirst(BookingStatus status, LocalDateTime now, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"room", "user"})
+    Optional<Booking> findWithRoomAndUserById(Long id);
+
+    long countByStatus(BookingStatus status);
+
+    /** The bookings of a room that are not finished yet. */
+    long countByRoomIdAndStatusInAndEndTimeAfter(Long roomId, Collection<BookingStatus> statuses, LocalDateTime now);
+
     @Query("""
             select b from Booking b
             where b.room.id = :roomId and b.status in :statuses

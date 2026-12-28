@@ -50,11 +50,7 @@ public class PlanningService {
     @Transactional(readOnly = true)
     public PlanningResponse findByDate(String email, LocalDate wantedDate) {
         LocalDate date = wantedDate == null ? LocalDate.now(clock) : wantedDate;
-        // A date too far away does not fit in the database, and the next day may not even exist.
-        if (date.getYear() < MIN_YEAR || date.getYear() > MAX_YEAR) {
-            throw new InvalidRequestException(
-                    "L'année doit être entre " + MIN_YEAR + " et " + MAX_YEAR + ".");
-        }
+        checkYear(date);
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new NotFoundException("Utilisateur introuvable."));
         LocalDateTime midnight = date.atStartOfDay();
@@ -77,6 +73,14 @@ public class PlanningService {
                                 byRoom.getOrDefault(room.getId(), List.of()), user)))
                 .toList();
         return new PlanningResponse(date, hours, rows);
+    }
+
+    /** A date too far away does not fit in the database, and the next day may not even exist. */
+    static void checkYear(LocalDate date) {
+        if (date.getYear() < MIN_YEAR || date.getYear() > MAX_YEAR) {
+            throw new InvalidRequestException(
+                    "L'année doit être entre " + MIN_YEAR + " et " + MAX_YEAR + ".");
+        }
     }
 
     /** From 8 to 20, wider when a booking is outside. */

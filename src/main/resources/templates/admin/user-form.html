@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(${account == null ? 'Ajouter un compte' : 'Modifier un compte'}, 'admin-users', ~{::section})}">
+<body>
+<section class="medium">
+    <h1 th:text="${account == null} ? 'Ajouter un compte' : 'Modifier un compte'">Ajouter un compte</h1>
+    <div class="alert error" role="alert" th:if="${error}">
+        <p th:text="${error}">Erreur</p>
+        <p th:if="${account == null}">Par sécurité, le mot de passe n'est pas réaffiché : tapez-le de nouveau.</p>
+    </div>
+    <form class="card" method="post"
+          th:action="${account == null} ? @{/admin/utilisateurs/nouveau} : @{/admin/utilisateurs/{id}/modifier(id=${account.id})}">
+        <div class="field">
+            <label for="name">Nom</label>
+            <input id="name" name="name" type="text" maxlength="100" autocomplete="off" required th:value="${form.name}">
+        </div>
+        <div class="field" th:if="${account == null}">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" maxlength="255" autocomplete="off" required
+                   aria-describedby="email-help" th:value="${form.email}">
+            <p class="help" id="email-help">Il sert à se connecter et ne peut plus être changé ensuite.</p>
+        </div>
+        <p class="wrap" th:if="${account != null}">Email : <strong th:text="${account.email}">email</strong></p>
+        <div class="field">
+            <label for="role">Rôle</label>
+            <select id="role" name="role" required th:attr="aria-describedby=${account == null ? null : 'role-help'}">
+                <option th:each="role : ${roles}" th:value="${role.name()}" th:text="${role.label}"
+                        th:selected="${role.name() == form.role}">Étudiant</option>
+            </select>
+            <p class="help" id="role-help" th:if="${account != null}">Si cette personne est déjà connectée, ses accès changent à sa prochaine connexion.</p>
+        </div>
+        <div class="field" th:if="${account == null}">
+            <label for="password">Mot de passe</label>
+            <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required
+                   aria-describedby="password-help">
+            <p class="help" id="password-help">8 caractères au minimum.</p>
+        </div>
+        <div class="actions">
+            <button class="button" type="submit">Enregistrer</button>
+            <a class="button secondary" th:href="@{/admin/utilisateurs}">Retour aux utilisateurs</a>
+        </div>
+    </form>
+</section>
+</body>
+</html>

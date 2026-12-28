@@ -170,6 +170,59 @@ class BookingRepositoryTest {
                 .containsExactly("TEST repo b/TEST repo", "TEST repo A/TEST repo");
     }
 
+    @Test
+    void requestsAreNearestFirstAndStartedOnesLast() {
+        book(big, NOON, NOON.plusHours(1), BookingStatus.EN_ATTENTE);
+        book(small, TEN, NOON, BookingStatus.EN_ATTENTE);
+        book(small, TEN.minusHours(2), TEN.minusHours(1), BookingStatus.EN_ATTENTE);
+        book(big, TEN, NOON, BookingStatus.CONFIRMEE);
+
+        Page<Booking> requests = bookingRepository.findNearestFirst(BookingStatus.EN_ATTENTE,
+                TEN.minusMinutes(1), new PageQuery(null, 100).unsorted());
+
+        // The database may contain other requests: only the order of ours is checked.
+        assertThat(requests).filteredOn(booking -> booking.getUser().getId().equals(user.getId()))
+                .extracting(booking -> booking.getSlot().start())
+                .containsExactly(TEN, NOON, TEN.minusHours(2));
+    }
+
+    @Test
+    void historyFiltersWorkAloneAndTogether() {
+        book(small, TEN, NOON, BookingStatus.CONFIRMEE);
+        book(small, NOON, NOON.plusHours(1), BookingStatus.REFUSEE);
+        book(small, TEN.plusDays(1), NOON.plusDays(1), BookingStatus.CONFIRMEE);
+        book(big, TEN, NOON, BookingStatus.CONFIRMEE);
+
+        assertThat(history(new BookingFilter(null, null, null))).hasSize(4);
+        assertThat(history(new BookingFilter(BookingStatus.REFUSEE, null, null))).hasSize(1);
+        assertThat(history(new BookingFilter(null, small.getId(), null))).hasSize(3);
+        assertThat(history(new BookingFilter(null, null, TEN.toLocalDate()))).hasSize(3);
+        assertThat(history(new BookingFilter(BookingStatus.CONFIRMEE, small.getId(), TEN.toLocalDate())))
+                .singleElement().satisfies(booking -> assertThat(booking.getSlot().start()).isEqualTo(TEN));
+    }
+
+    @Test
+    void onlyUnfinishedBlockingBookingsAreCounted() {
+        book(small, TEN, NOON, BookingStatus.CONFIRMEE);
+        book(small, NOON, NOON.plusHours(1), BookingStatus.EN_ATTENTE);
+        book(small, NOON.plusHours(1), NOON.plusHours(2), BookingStatus.ANNULEE);
+        book(big, TEN, NOON, BookingStatus.CONFIRMEE);
+
+        assertThat(countUnfinished(TEN.plusHours(1))).isEqualTo(2);
+        assertThat(countUnfinished(NOON)).isEqualTo(1);
+    }
+
+    private long countUnfinished(LocalDateTime now) {
+        return bookingRepository.countByRoomIdAndStatusInAndEndTimeAfter(small.getId(), BookingStatus.BLOCKING, now);
+    }
+
+    private List<Booking> history(BookingFilter filter) {
+        return bookingRepository.findHistory(filter.status(), filter.roomId(), filter.from(), filter.to(),
+                        new PageQuery(null, 100).newestFirst()).stream()
+                .filter(booking -> booking.getUser().getId().equals(user.getId()))
+                .toList();
+    }
+
     private void book(Room room, LocalDateTime start, LocalDateTime end, BookingStatus status) {
         bookingRepository.saveAndFlush(new Booking(room, user, new TimeSlot(start, end), "TEST", status, TEN));
     }

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Demandes', 'admin-requests', ~{::section})}">
+<body>
+<section>
+    <h1>Demandes en attente</h1>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <div class="card empty" th:if="${requests.totalElements == 0}">
+        <h2>Aucune demande en attente</h2>
+        <p>Les nouvelles demandes des étudiants apparaîtront ici.</p>
+    </div>
+    <div class="card empty" th:if="${requests.totalElements > 0 and #lists.isEmpty(requests.content)}">
+        <p>Cette page est vide.</p>
+        <a class="button secondary" th:href="@{/admin/demandes}">Revenir à la première page</a>
+    </div>
+
+    <ul class="results">
+        <li class="card result" th:each="item : ${requests.content}" th:with="booking=${item.booking}">
+            <div>
+                <h2 class="item-title" th:text="${booking.room.name}">Salle A101</h2>
+                <p><strong th:replace="~{fragments :: slot(${booking})}">24/12/2026, de 10:00 à 12:00</strong></p>
+                <p class="wrap">Demandé par <span th:text="${booking.owner.name}">Nom</span>
+                    <span class="muted" th:text="|(${booking.owner.email})|">(email)</span></p>
+                <p class="muted wrap" th:text="'Motif : ' + ${booking.purpose}">Motif : révision</p>
+                <p class="reason" th:unless="${item.approvable}">Ce créneau a déjà commencé : vous pouvez seulement refuser cette demande.</p>
+            </div>
+            <div class="row-actions" th:with="what=|la demande de ${booking.owner.name} pour ${booking.room.name}, ${#temporals.format(booking.startTime, 'dd/MM/yyyy HH:mm')}|">
+                <form method="post" th:if="${item.approvable}"
+                      th:action="@{/admin/demandes/{id}/accepter(id=${booking.id})}">
+                    <button class="button" type="submit" th:attr="aria-label=|Accepter ${what}|">Accepter</button>
+                </form>
+                <a class="button danger" th:href="@{/admin/demandes/{id}/refuser(id=${booking.id})}"
+                   th:attr="aria-label=|Refuser ${what}|">Refuser</a>
+            </div>
+        </li>
+    </ul>
+    <nav th:replace="~{fragments :: pagination(${requests}, '/admin/demandes')}"></nav>
+</section>
+</body>
+</html>

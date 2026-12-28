@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('Gérer les salles', 'admin-rooms', ~{::section})}">
+<body>
+<section>
+    <div class="title-row">
+        <h1>Salles</h1>
+        <a class="button" th:href="@{/admin/salles/nouvelle}">Ajouter une salle</a>
+    </div>
+    <th:block th:replace="~{fragments :: messages}"/>
+
+    <div class="card empty" th:if="${#lists.isEmpty(rooms)}">
+        <h2>Aucune salle</h2>
+        <p>Ajoutez une première salle pour ouvrir les réservations.</p>
+    </div>
+    <ul class="results">
+        <li class="card result" th:each="room : ${rooms}">
+            <div>
+                <h2 class="item-title"><span class="wrap" th:text="${room.name}">Salle A101</span>
+                    <span class="badge" th:classappend="${room.active} ? 'confirmee' : 'annulee'"
+                          th:text="${room.active} ? 'Active' : 'Désactivée'">Active</span></h2>
+                <p class="muted"><span th:text="${room.capacity} + (${room.capacity} == 1 ? ' place' : ' places')">40 places</span><span
+                        th:each="equipment : ${room.equipments}" th:text="' · ' + ${equipment.name}"> · Projecteur</span></p>
+            </div>
+            <div class="row-actions">
+                <a class="button secondary" th:href="@{/admin/salles/{id}/modifier(id=${room.id})}"
+                   th:attr="aria-label=|Modifier ${room.name}|">Modifier</a>
+                <form method="post" th:if="${room.active}" th:action="@{/admin/salles/{id}/desactiver(id=${room.id})}">
+                    <button class="button danger" type="submit" th:attr="aria-label=|Désactiver ${room.name}|">Désactiver</button>
+                </form>
+                <form method="post" th:unless="${room.active}" th:action="@{/admin/salles/{id}/reactiver(id=${room.id})}">
+                    <button class="button secondary" type="submit" th:attr="aria-label=|Réactiver ${room.name}|">Réactiver</button>
+                </form>
+            </div>
+        </li>
+    </ul>
+</section>
+</body>
+</html>

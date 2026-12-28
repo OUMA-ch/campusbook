@@ -1,7 +1,5 @@
 package com.campusbook.booking;
 
-import java.time.format.DateTimeFormatter;
-
 import org.springframework.stereotype.Component;
 
 import com.campusbook.notification.NotificationService;
@@ -15,9 +13,6 @@ import com.campusbook.user.UserRepository;
  */
 @Component
 public class BookingNotifier {
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final NotificationService notificationService;
     private final UserRepository userRepository;
@@ -53,7 +48,8 @@ public class BookingNotifier {
 
     private static String describe(Booking booking) {
         TimeSlot slot = booking.getSlot();
-        return DAY.format(slot.start()) + ", " + TIME.format(slot.start()) + "-" + TIME.format(slot.end())
+        return FrenchText.DAY.format(slot.start()) + ", " + FrenchText.TIME.format(slot.start())
+                + "-" + FrenchText.TIME.format(slot.end())
                 + ", salle « " + booking.getRoom().getName() + " »";
     }
 }

@@ -219,6 +219,41 @@ class BookingServiceTest {
                 .isInstanceOf(ConflictException.class);
     }
 
+    @ParameterizedTest(name = "{0}-{1} booked, {2}-{3} asked")
+    @CsvSource(delimiter = '|', value = {
+            "08:00 | 09:30 | 14:00 | 15:00 | vous avez déjà réservé 1 h 30 le 05/03/2030, il vous reste 30 min.",
+            "08:00 | 10:00 | 14:00 | 14:30 | vous avez déjà réservé 2 h le 05/03/2030, il ne vous reste plus de temps ce jour-là.",
+            "08:00 | 11:00 | 14:00 | 14:30 | vous avez déjà réservé 3 h le 05/03/2030, il ne vous reste plus de temps ce jour-là.",
+    })
+    void dailyLimitSaysWhatIsBookedAndWhatIsLeft(String from, String to, String start, String end, String message) {
+        studentHas(roomB, from, to);
+
+        assertThatThrownBy(() -> service.create("ETUDIANT", request(1L, start, end)))
+                .hasMessage("Limite de 2 h par jour dépassée : " + message);
+    }
+
+    /** Another hour would not help a request that is too long: the limit is the useful answer. */
+    @Test
+    void tooLongRequestGetsTheLimitBeforeTheConflict() {
+        roomHas(roomA, "10:00", "12:00");
+
+        assertThatThrownBy(() -> service.create("ETUDIANT", request(1L, "10:00", "13:00")))
+                .hasMessage("Limite de 2 h par jour dépassée : "
+                        + "vous n'avez encore rien réservé le 05/03/2030, il vous reste 2 h.");
+        assertThatThrownBy(() -> service.create("ETUDIANT", request(1L, "10:00", "12:00")))
+                .hasMessage("La salle est réservée de 10:00 à 12:00.");
+    }
+
+    @Test
+    void conflictGivesOnlyTheOverlappingHoursInOrder() {
+        lenient().when(bookingRepository.findByRoomBetween(any(), any(), any(), any())).thenReturn(List.of(
+                booking(roomA, "16:00", "17:00"), booking(roomA, "14:00", "15:00"),
+                booking(roomA, "10:00", "11:00"), booking(roomA, "18:00", "19:00")));
+
+        assertThatThrownBy(() -> service.create("PROF", request(1L, "10:30", "18:00")))
+                .hasMessage("La salle est réservée de 10:00 à 11:00, de 14:00 à 15:00 et de 16:00 à 17:00.");
+    }
+
     @Test
     void studentCanBook14DaysAheadAtAnyHour() {
         LocalDateTime start = LocalDateTime.parse("2030-03-18T20:00");

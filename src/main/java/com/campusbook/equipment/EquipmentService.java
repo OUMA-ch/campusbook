@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.campusbook.error.ConflictException;
 import com.campusbook.error.InvalidRequestException;
+import com.campusbook.error.NotFoundException;
 
 @Service
 public class EquipmentService {
@@ -35,6 +36,30 @@ public class EquipmentService {
             throw new ConflictException("L'équipement « " + name + " » existe déjà.");
         }
         return EquipmentResponse.from(equipmentRepository.save(new Equipment(name)));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public EquipmentResponse findById(Long id) {
+        return EquipmentResponse.from(getEquipment(id));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public EquipmentResponse update(Long id, EquipmentRequest request) {
+        Equipment equipment = getEquipment(id);
+        String name = validName(request.name());
+        // "AndIdNot": changing only the case of its own name is not a conflict.
+        if (equipmentRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
+            throw new ConflictException("L'équipement « " + name + " » existe déjà.");
+        }
+        equipment.rename(name);
+        return EquipmentResponse.from(equipment);
+    }
+
+    private Equipment getEquipment(Long id) {
+        return equipmentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Équipement " + id + " introuvable."));
     }
 
     private static String validName(String rawName) {

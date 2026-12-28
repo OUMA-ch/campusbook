@@ -17,6 +17,15 @@ public record PageQuery(Integer page, Integer size) {
      * goes back one hour when the clocks change.
      */
     public Pageable newestFirst() {
+        return sortedBy(Sort.by(Sort.Direction.DESC, "id"));
+    }
+
+    /** For a query that has its own order. */
+    public Pageable unsorted() {
+        return sortedBy(Sort.unsorted());
+    }
+
+    private Pageable sortedBy(Sort sort) {
         int number = page == null ? 0 : page;
         int length = size == null ? DEFAULT_SIZE : size;
         if (length < 1 || length > MAX_SIZE) {
@@ -26,6 +35,6 @@ public record PageQuery(Integer page, Integer size) {
         if (number < 0 || (long) number * length > Integer.MAX_VALUE) {
             throw new InvalidRequestException("Le numéro de page n'est pas valide.");
         }
-        return PageRequest.of(number, length, Sort.by(Sort.Direction.DESC, "id"));
+        return PageRequest.of(number, length, sort);
     }
 }

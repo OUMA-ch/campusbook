@@ -86,7 +86,7 @@ Projet DevOps : application de réservation de salles pour un campus.
 
 ## Pages web des utilisateurs (étape 5, partie A)
 - Package `web` : les contrôleurs de pages (`@Controller`). Ils appellent seulement les Services, jamais les Repository. Les formulaires restent en texte (`FormValues` les lit), pour réafficher une valeur fausse.
-- Pages : `/login`, `/` (planning), `/salles`, `/reserver`, `/mes-reservations`, `/mes-reservations/{id}/annuler`, `/notifications`. Pas de lien vers l'admin avant la partie B.
+- Pages : `/login`, `/` (planning), `/salles`, `/reserver`, `/mes-reservations`, `/mes-reservations/{id}/annuler`, `/notifications`.
 - Templates : `layout.html` (en-tête et menu), `fragments.html` (messages, statut, pagination). Toujours `th:text`, jamais `th:utext`. Formulaires avec `th:action` (ajoute le jeton CSRF), puis redirection après un succès.
 - Tout marche sans JavaScript : l'annulation se confirme sur une vraie page. `app.js` met seulement à jour le créneau rappelé.
 - `PlanningService` sert la page d'accueil et `GET /api/planning?date=`. `PlanningResponse` ne contient jamais le nom, l'email ni le motif : ne pas en ajouter. Une case est cliquable selon `TimeSlotValidator.isBookable` (mêmes règles que la réservation).
@@ -96,14 +96,37 @@ Projet DevOps : application de réservation de salles pour un campus.
 - Dépendances ajoutées : `spring-boot-starter-thymeleaf` et `thymeleaf-extras-springsecurity6`.
 - Aucune migration n'a été nécessaire.
 
+## Pages web de l'admin (étape 5, partie B)
+- Adresses : `/admin/demandes`, `/admin/salles`, `/admin/equipements`, `/admin/utilisateurs`, `/admin/historique` (`/admin` mène aux demandes). Contrôleurs `Admin...PageController` dans `web`, templates dans `templates/admin`.
+- `/admin/**` demande le rôle ADMIN dans `SecurityConfig`, et chaque méthode du Service a son `@PreAuthorize`. Le menu caché ne protège rien : il simplifie seulement la page.
+- `AdminBooking` dit quelles actions marcheraient maintenant (`Booking.isApprovable`, `Booking.isCancellable`) : les pages ne recalculent jamais ces règles.
+- Demandes : le créneau le plus proche d'abord ; ceux qui ont déjà commencé sont à la fin et peuvent seulement être refusés.
+- Conflit avec un autre admin (409) : la même page est réaffichée avec l'explication et l'état actuel, relu dans la base.
+- Salles : le formulaire ne change pas l'état actif (`updateDetails`), et `changeActive` ne change que lui. La confirmation compte les réservations en attente ou confirmées qui ne sont pas terminées.
+- Équipements : ajouter et renommer (`PUT /api/equipments/{id}`), pas de suppression.
+- Mots de passe : jamais dans un formulaire réaffiché ni dans le modèle (`UserForm` n'en contient pas). `changePassword` est séparé de `update`.
+- Historique : `BookingFilter` ; les filtres sont dans l'adresse et la pagination les garde. Pas de `JpaSpecificationExecutor` : il rend `repository.delete(any())` ambigu dans les tests.
+- `MenuAdvice` donne le nom, le rôle et les compteurs à l'en-tête, aussi sur les pages d'erreur. Si la base ne répond pas, l'en-tête affiche moins de choses, mais la page d'erreur marche.
+- Limite connue : une session déjà ouverte garde son ancien rôle et reste valable après un changement de mot de passe, jusqu'à la déconnexion ou l'expiration.
+- Tests en vrai sans toucher à la base `campusbook` : créer une base temporaire et la donner avec `DB_URL`, puis supprimer seulement cette base.
+- Aucune migration ni dépendance n'a été nécessaire.
+
+## Les quatre améliorations (demandées avec la partie B) — **fait**
+1. Limite de l'étudiant : le message dit combien d'heures sont déjà réservées ce jour-là et combien il en reste. Si la durée demandée dépasse à elle seule la limite, ce message passe avant celui du conflit.
+2. L'en-tête affiche le nom et le rôle de la personne connectée, sur ordinateur et sur téléphone.
+3. Salle prise : le message donne les heures en conflit (`La salle est réservée de 14:00 à 16:00.`), jamais le nom ni le motif de l'autre personne.
+4. Un test vérifie que le planning, la recherche et la réservation donnent la même réponse (libre à 13h, réservée à 14h) : `SlotAgreementTest`.
+
+Les messages 1 et 3 sont écrits dans `BookingService`, donc identiques dans l'API et dans les pages.
+
 ## Étapes du projet
 1. Salles et équipements — **fait**
 2. Login et rôles — **fait**
 3. Réservation, recherche et limites — **fait**
 4. Validation, historique, notifications — **fait**
-5. Interface web et planning du jour
+5. Interface web et planning du jour — **fait**
    - Partie A, pages des utilisateurs et mode démo — **fait**
-   - Partie B, pages de l'admin
+   - Partie B, pages de l'admin et quatre améliorations — **fait**
 6. Tests d'intégration et couverture 70 %
 7. Docker, CI/CD, Terraform, AWS
 8. Ansible

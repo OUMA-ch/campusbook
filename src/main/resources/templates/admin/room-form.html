@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(${roomId == null ? 'Ajouter une salle' : 'Modifier une salle'}, 'admin-rooms', ~{::section})}">
+<body>
+<section class="medium">
+    <h1 th:text="${roomId == null} ? 'Ajouter une salle' : 'Modifier une salle'">Ajouter une salle</h1>
+    <p class="alert error" role="alert" th:if="${error}" th:text="${error}">Erreur</p>
+    <form class="card" method="post"
+          th:action="${roomId == null} ? @{/admin/salles/nouvelle} : @{/admin/salles/{id}/modifier(id=${roomId})}">
+        <div class="field">
+            <label for="name">Nom</label>
+            <input id="name" name="name" type="text" maxlength="100" required th:value="${form.name}">
+        </div>
+        <div class="field">
+            <label for="capacity">Capacité (nombre de places)</label>
+            <input id="capacity" name="capacity" type="number" min="1" inputmode="numeric" required
+                   th:value="${form.capacity}">
+        </div>
+        <fieldset th:unless="${#lists.isEmpty(equipments)}">
+            <legend>Équipements <span class="muted">(facultatif)</span></legend>
+            <div class="checks">
+                <label th:each="equipment : ${equipments}">
+                    <input type="checkbox" name="equipmentIds" th:value="${equipment.id}"
+                           th:checked="${#lists.contains(form.equipmentIds, equipment.id)}">
+                    <span th:text="${equipment.name}">Projecteur</span>
+                </label>
+            </div>
+        </fieldset>
+        <div class="actions">
+            <button class="button" type="submit">Enregistrer</button>
+            <a class="button secondary" th:href="@{/admin/salles}">Retour aux salles</a>
+        </div>
+    </form>
+</section>
+</body>
+</html>
